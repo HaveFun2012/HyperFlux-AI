@@ -54,13 +54,18 @@ def is_math_request(low_input):
     return bool(_MATH_WORDS.search(low_input))
 
 
+_BRAIN_QUESTION = re.compile(r"^(?:what(?:'s| is| are)|who(?:'s| is| are)|tell me about|define)\s+(?:an?\s+|the\s+)?",
+                             re.IGNORECASE)
+
+
 def brain_lookup(local_brain, low_input):
-    """Return a canned answer from the local brain whose key loosely matches the message."""
-    clean_term = (
-        low_input.replace("what is", "").replace("who is", "").replace("tell me about", "")
-        .strip("?!. ")
-    )
-    for key in local_brain:
-        if key in clean_term or clean_term in key:
-            return local_brain[key]
+    """A canned answer from the local brain when the whole message is just its topic ("python",
+    "what is python?"). A message that only mentions the topic ("write python code that...")
+    goes to the model."""
+    clean_term = _BRAIN_QUESTION.sub("", low_input.strip()).strip(" ?!.").strip()
+    if not clean_term:
+        return None
+    for key, answer in local_brain.items():
+        if clean_term == str(key).casefold().strip():
+            return answer
     return None

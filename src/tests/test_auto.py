@@ -45,6 +45,15 @@ class AutoTests(unittest.TestCase):
         stream.assert_called_once()
         post.assert_not_called()  # no non-streamed reply left behind for the next answer
 
+    def test_quick_answers_only_for_the_bare_topic(self):
+        from hyperflux.core.routing import brain_lookup
+        brain = {"python": "Python is a programming language."}
+        for message in ("python", "what is python?", "What's Python", "tell me about python."):
+            self.assertEqual(brain_lookup(brain, message.lower()), brain["python"], message)
+        for message in ('write a simple python code which outputs "hello world!".',
+                        "my python script crashes", "is python or javascript better?", "py", ""):
+            self.assertIsNone(brain_lookup(brain, message), message)
+
     def _engine(self):
         with patch.object(HyperFluxEngine, "_load_model_name"):
             engine = HyperFluxEngine()

@@ -167,6 +167,8 @@ class EscWatcher:
 
 
 def _header(engine, server_ok=True):
+    if server_ok:
+        engine._load_model_name()  # the server may still have been loading when the engine started
     UI.header(engine.model_name, engine.read_folder, get_model(engine.model_id)["short"], server_ok)
 
 

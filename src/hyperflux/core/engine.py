@@ -88,7 +88,14 @@ class HyperFluxEngine:
 
     @staticmethod
     def _configured_model_name():
-        """Read the --model argument from the server launcher script."""
+        """The model chosen in the desktop app, else the --model argument of an old launcher script."""
+        try:
+            from hyperflux.desktop.runtime_assets import load_config
+            saved = load_config()
+            if saved:
+                return Path(saved["model_path"]).name
+        except (RuntimeError, OSError, KeyError, ImportError):
+            pass
         launcher = Config.LAUNCHER_PATH
         if not launcher.exists():
             return "Unknown model"
