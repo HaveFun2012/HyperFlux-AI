@@ -190,6 +190,7 @@ body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--t1);back
 .s-dot.idle{background:#94a3b8;box-shadow:none;animation:none}
 .u-frames{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .u-frame{width:112px;max-width:46%;border-radius:8px;display:block}
+.u-audio{display:block;width:100%;max-width:320px;margin-top:8px}
 .stxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topbar{justify-content:space-between}
 .topbar-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -788,8 +789,9 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
 <div class="model-menu" id="modelMenu" role="menu" aria-label="Choose a model" hidden>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="flash" onclick="HF.setModel('flash')"><span class="model-opt-name">HyperFlux Flash 1</span><span class="model-opt-desc">Fastest. Quick answers, no thinking.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex" onclick="HF.setModel('apex')"><span class="model-opt-name">HyperFlux Apex 1</span><span class="model-opt-desc">Standard. Best for most tasks.</span></button>
+  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex2" onclick="HF.setModel('apex2')"><span class="model-opt-name">HyperFlux Apex 2</span><span class="model-opt-desc">Listens and watches: audio, and videos with their sound.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="horizon" onclick="HF.setModel('horizon')"><span class="model-opt-name">HyperFlux Horizon 1</span><span class="model-opt-desc">Deep thinking for complex problems.</span></button>
-  <div class="model-menu-note">All three run on your local model; they differ in speed and thinking.</div>
+  <div class="model-menu-note">All four run on your local model; they differ in speed and thinking, and Apex 2 can also listen.</div>
   <div id="localModelSection" hidden>
     <div class="model-menu-head">Local model</div>
     <div id="localModelList" role="group" aria-label="Local model"></div>
@@ -800,7 +802,7 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
 
 <div class="slash-menu" id="slashMenu" role="listbox" aria-label="Commands" hidden></div>
 
-<input type="file" id="readFileInput" accept=".txt,.py,.js,.ts,.html,.css,.json,.md,.log,.yaml,.yml,.toml,.ini,.bat,.ps1,.c,.cpp,.h,.java,.rs,.go,.sql,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp4,.m4v,.mov,.avi,.wmv,.mkv,.webm" hidden onchange="HF.onFileSelected(this)">
+<input type="file" id="readFileInput" accept=".txt,.py,.js,.ts,.html,.css,.json,.md,.log,.yaml,.yml,.toml,.ini,.bat,.ps1,.c,.cpp,.h,.java,.rs,.go,.sql,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp4,.m4v,.mov,.avi,.wmv,.mkv,.webm,.wav,.mp3,.m4a,.aac,.wma,.flac" hidden onchange="HF.onFileSelected(this)">
 
 <div class="ovl" id="settingsOvl" onclick="if(event.target===this)HF.closeSettings()">
   <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -1183,7 +1185,26 @@ var MODEL_TIERS = {
     ]
   }
 };
-var MODEL_ORDER = ['flash', 'apex', 'horizon'];
+// Apex 2: Apex 1 that can also listen, with Gemma 4's own audio reader. Mirrors models.py.
+var APEX2_MEDIA_STYLE = [
+  "You are Apex 2, the HyperFlux model that listens and watches, using Gemma 4's own audio and vision: you can hear audio recordings and the sound of videos, and see a video's frames.",
+  "When a recording or a video is included, answer from what you actually hear and see. Quote short phrases exactly when it matters, give times as m:ss when you can, and say when speech is unclear, overlapping or in a language you can't follow.",
+  "Never invent words that were not said or things that were not shown. If only part of a recording was included, say that your answer covers only that part.",
+  "Without a recording or a video, work exactly like Apex 1."
+];
+MODEL_TIERS = (function(tiers) {
+  var apex2 = {
+    "name": "HyperFlux Apex 2",
+    "short": "Apex 2",
+    "purpose": "Listens and watches: audio, and videos with their sound.",
+    "thinking": "toggle",
+    "max_length": null,
+    "style": APEX2_MEDIA_STYLE.concat(tiers.apex.style.slice(1)),
+    "examples": tiers.apex.examples
+  };
+  return {flash: tiers.flash, apex: tiers.apex, apex2: apex2, horizon: tiers.horizon};
+})(MODEL_TIERS);
+var MODEL_ORDER = ['flash', 'apex', 'apex2', 'horizon'];
 var MODEL_COMMON_STYLE = [
   "Never open with praise of the question or filler (\"Great question\", \"Certainly!\", \"Sure, here is\") and never restate the question. Never end with a recap of what you just said, a sign-off, \"I hope this helps\", or an offer of more help.",
   "Accuracy comes before brevity: never drop a step, number, condition or caveat that the answer depends on. Be honest about uncertainty: say \"I'm not sure\" when that is true, and if the answer depends on details, say what it depends on. Otherwise stay confident; do not pile on disclaimers. If the question touches a common misconception, correct it in one sentence.",
@@ -1230,7 +1251,7 @@ var PERSONAS = {
   }
 };
 var MAX_CUSTOM_INSTRUCTIONS = 1500;
-var MODEL_LINEUP = "HyperFlux offers three models: Flash 1 (fastest, never thinks), Apex 1 (the standard model for most tasks), Horizon 1 (always thinks deeply, for complex problems). All three run on the same locally loaded model through KoboldCpp; they differ in how much they think, how long they answer and their instructions, not in underlying intelligence.";
+var MODEL_LINEUP = "HyperFlux offers four models: Flash 1 (fastest, never thinks), Apex 1 (the standard model for most tasks), Apex 2 (Apex 1 that can also listen to audio and to the sound of videos), Horizon 1 (always thinks deeply, for complex problems). All four run on the same locally loaded model through KoboldCpp; they differ in how much they think, how long they answer and their instructions, not in underlying intelligence.";
 var THINKING_GUIDANCE = "Think before you answer, and scale the depth of your thinking to the problem. A simple question needs only a quick check. For complex, multi-step, ambiguous, or high-stakes questions, think it through fully: restate the real goal, consider other readings of the question, work step by step, check every calculation and edge case, question your first idea, and verify the conclusion before answering. For riddles, trick questions and real-world scenarios, picture the situation as it would really happen and check whether any word has a second meaning before you trust the obvious answer. Do not cut your thinking short to save space.\nThe user sees your thinking collapsed above the answer, so the answer must stand on its own: lead with the result, then explain the key steps clearly. Do not repeat your whole thinking in the answer.";
 var DEEP_THINKING_GUIDANCE = "Think deeply and systematically before answering; this model exists for problems that need it. Restate the real goal, list what is known and what is not, consider more than one approach, work through each step carefully, check every calculation and edge case, look for mistakes in your own reasoning, and verify the conclusion before you answer. Simulate physical situations step by step with realistic weights, sizes, strengths and materials. Read every word literally and test it for a second meaning (a name, a pun, a distractor number), and check whether the premise itself is possible. Take as long as the problem needs.\nThe user sees your thinking collapsed above the answer, so the answer must stand on its own and must not repeat your whole thinking.";
 // Riddles, trick questions and "what happens if..." scenarios get an extra reality
@@ -1479,6 +1500,17 @@ var lightThemeNames = [
 var personalization = loadPersonalization();
 var currentReleaseIndex = 0;
 var releaseNotes = [
+  {
+    title: 'New in HyperFlux 1.3.0',
+    badge: 'Apex 2 \u00b7 Listening',
+    footer: 'HYPERFLUX 1.3.0 \u00b7 APEX 2',
+    features: [
+      'New model: Apex 2 listens. Attach a recording (MP3, M4A, WAV, WMA or FLAC) and ask about it.',
+      'In Apex 2, videos come with their sound: it watches the frames and hears what is said.',
+      'It uses Gemma 4\u2019s own audio reader, in the same file as image input, so there is nothing new to download.',
+      'Recordings are cut to their first 2 minutes, and their sound isn\u2019t kept after HyperFlux closes.'
+    ]
+  },
   {
     title: 'New in HyperFlux 1.2.3',
     badge: 'Video \u00b7 Speed',
@@ -2405,9 +2437,43 @@ function visualPlaceholders(attachment) {
 }
 
 function videoNote(attachment) {
+  var sound = attachment === promptSound
+    ? ' You also hear its sound (' + soundLength(attachment.sound) + '), placed after the frames.'
+    : hasSound(attachment)
+      ? ' You cannot hear its sound; if the question is about the sound, tell the user that Apex 2 can listen to it.'
+      : attachment.sound === null ? ' It has no sound track.' : ' You cannot hear its sound.';
   return '\n\n[The pictures above are ' + attachment.frames.length + ' still frames, in order, from a video named "' +
-    attachment.name + '" that lasts ' + clockTime(attachment.duration) + '. You see only these moments: not the ' +
-    'movement between them, and you cannot hear its sound. If the question depends on either, say so.]';
+    attachment.name + '" that lasts ' + clockTime(attachment.duration) + '. You see only these moments, not the ' +
+    'movement between them.' + sound + ' If the question depends on what you can\'t see or hear, say so.]';
+}
+
+// Apex 2 hears the sound of an audio file or a video. attachment.sound is {sound: data URL, seconds,
+// duration, cut} while the app is open; saved chats keep only its length (dropped: true), because two
+// minutes of sound is several MB and the chat storage is small.
+var APEX2_NEEDS = 'Apex 2 listens with Gemma 4\u2019s own audio reader. Load a Gemma 4 model with image input turned on ' +
+  '(Settings > Voice & pictures): the same file adds hearing.';
+var AUDIO_TOKENS_PER_SECOND = 25;
+var promptSound = null;      // set by buildSessionPrompt: the attachment whose sound goes with this request
+var promptListening = false; // set by buildSessionPrompt: the model for this request can listen
+
+function hasSound(attachment) {
+  return !!(attachment && attachment.sound && typeof attachment.sound.sound === 'string');
+}
+
+function latestSoundIndex(messages) {
+  for (var i = messages.length - 1; i >= 0; i--) {
+    var message = messages[i];
+    if (message && !message.runtime && message.role === 'user' && hasSound(message.attachment)) return i;
+  }
+  return -1;
+}
+
+function soundLength(info) {
+  return info.cut ? 'the first ' + clockTime(info.seconds) + ' of ' + clockTime(info.duration) : clockTime(info.seconds);
+}
+
+function soundPlaceholder(attachment) {
+  return (attachment.kind === 'video' ? 'Its sound:\n' : 'Audio recording:\n') + '(Attached Audio 1)\n';
 }
 
 function latestPictureIndex(messages) {
@@ -2466,7 +2532,9 @@ function appGuide() {
     'Right now: ' + (desktop ? 'desktop app' : 'opened in a web browser, so desktop-only features (videos, OCR, image helper, speed settings, model switching, updates) are unavailable') +
       (serverModelName ? ', model file ' + String(serverModelName).replace(/^koboldcpp\//, '') : '') + '. ' + seeing,
     '- Runs a local model on this PC; chats are saved on this PC. Web search goes online when a question needs current facts, or with /search.',
-    '- Modes: Flash 1 (fast, never thinks), Apex 1 (default, Think button), Horizon 1 (always thinks). Pick them beside the message box.',
+    '- Modes: Flash 1 (fast, never thinks), Apex 1 (default, Think button), Apex 2 (Apex 1 that can also listen: audio recordings and the sound of videos, with Gemma 4\u2019s own audio reader; Think button), Horizon 1 (always thinks). Pick them beside the message box.',
+    desktop ? '- Listening (Apex 2 only): ' + (audioReady ? 'available with the loaded model.' : 'not available right now; it needs a Gemma 4 model with image input turned on.') +
+      ' Attach MP3, M4A, WAV, WMA or FLAC; only the first 2 minutes are used. In Apex 2 a video\u2019s sound is heard too. The sound is not kept after HyperFlux closes.' : '',
     '- Paperclip: pictures (with a crop tool), text or code files (first 3,000 characters only; no PDF or Word reading)' +
       (desktop ? ', and videos (experimental: a few still frames; no sound, no motion between frames).' : '.'),
     '- Read aloud button under answers; Copy and Retry; Edit your last message; Stop.',
@@ -2486,7 +2554,7 @@ function appGuide() {
       releaseNotes[0].features.join(' ') : '',
     desktop ? '- Speed: More speed is the biggest speed gain, where it works. On a 4 GB card, Automatic for pictures already does what ' +
       'Faster chat does, so choosing Faster chat there changes nothing.' : '',
-    '- It cannot hear audio, create images, control other programs, or send messages or email.'
+    '- It cannot create images, control other programs, or send messages or email. Only Apex 2 can hear sound.'
   ];
   return lines.filter(Boolean).join('\n');
 }
@@ -2498,6 +2566,11 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
   var currentPicture = visionReady && hasVisual(attachment);
   var historyPicture = visionReady && !currentPicture ? latestPictureIndex(messages) : -1;
   promptImage = null;
+  // Only Apex 2 listens, and only when the loaded model has the audio encoder.
+  promptListening = (modelId || activeModelId) === 'apex2' && audioReady;
+  var currentSound = promptListening && hasSound(attachment);
+  var historySound = promptListening && !currentSound ? latestSoundIndex(messages) : -1;
+  promptSound = currentSound ? attachment : (historySound >= 0 ? messages[historySound].attachment : null);
   var systemInstruction = [
     "You are HyperFlux, a local assistant app. If asked who or what you are, identify yourself only as HyperFlux. Today is " + todayText() + ".",
     MODEL_LINEUP + ' The active model is ' + model.name + '.',
@@ -2536,13 +2609,15 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
   // Gemma 4 treats <|think|> as permission, not an order, and sometimes skips
   // thinking even on Horizon. Opening the thought channel for it makes it think.
   var currentTurn =
-    format.open('user') + (currentPicture ? visualPlaceholders(attachment) : '') + prompt + formatAttachmentContext(attachment, true) +
+    format.open('user') + (currentPicture ? visualPlaceholders(attachment) : '') + (currentSound ? soundPlaceholder(attachment) : '') +
+    prompt + formatAttachmentContext(attachment, true) +
     (thinkingExempt ? noThinkToken() : '') +
     format.close + format.open('model') + (nativeThinking ? THINK_PREFILL : '');
   // KoboldCpp keeps maxLength tokens free for the reply, so the prompt gets the rest.
   var promptTokens = Math.max(512, effectiveContextLength() - modelReplyBudget(modelId));
   var shown = currentPicture ? attachment : (historyPicture >= 0 ? messages[historyPicture].attachment : null);
-  var historyBudget = Math.max(0, promptTokens * 3 - systemTurn.length - currentTurn.length - visualsOf(shown).length * 900);
+  var soundChars = promptSound ? Math.ceil(promptSound.sound.seconds * AUDIO_TOKENS_PER_SECOND) * 3 : 0;
+  var historyBudget = Math.max(0, promptTokens * 3 - systemTurn.length - currentTurn.length - visualsOf(shown).length * 900 - soundChars);
   var history = [];
   var usedChars = 0;
 
@@ -2553,6 +2628,7 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
     var showPicture = i === historyPicture;
     var formatted =
       format.open(role) + (showPicture ? visualPlaceholders(message.attachment) : '') +
+      (i === historySound ? soundPlaceholder(message.attachment) : '') +
       String(message.content || '').replace(TRAILING_END, '') +
       formatAttachmentContext(message.attachment, showPicture) +
       format.close;
@@ -2568,6 +2644,14 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
 
 // isCurrent: the message being sent now (its picture goes in "images" instead).
 function formatAttachmentContext(attachment, isCurrent) {
+  if (attachment && attachment.kind === 'audio') {
+    if (attachment === promptSound) {
+      return '\n\n[Above is an audio recording named "' + attachment.name + '". You hear ' + soundLength(attachment.sound) +
+        '. Answer from what is actually said or heard.]';
+    }
+    return '\n\n[The user shared an audio recording here: "' + attachment.name + '".' +
+      (promptListening ? '' : ' You can\'t hear it; tell the user that Apex 2 can listen to recordings.') + ']';
+  }
   if (attachment && attachment.kind === 'video') {
     if (attachment.imageNotes && !(visionReady && hasVideo(attachment))) return pictureNotesBlock(attachment);
     // isCurrent is true whenever the frames are in this request (this message, or the latest video).
@@ -2591,7 +2675,12 @@ function attachmentDisplayName(attachment) {
   if (attachment.kind === 'image') return attachment.name + (attachment.image ? ' · picture' : ' · picture (removed to save space)');
   if (attachment.kind === 'video') {
     return attachment.name + (attachment.loading ? ' · reading the video\u2026' : hasVideo(attachment)
-      ? ' · video · ' + attachment.frames.length + ' frames' : ' · video (frames removed to save space)');
+      ? ' · video · ' + attachment.frames.length + ' frames' + (hasSound(attachment) ? ' and sound' : '') : ' · video (frames removed to save space)');
+  }
+  if (attachment.kind === 'audio') {
+    if (attachment.loading) return attachment.name + ' · reading the audio\u2026';
+    return attachment.name + ' · audio · ' + soundLength(attachment.sound || {seconds: 0}) +
+      (hasSound(attachment) ? '' : ' (not kept after HyperFlux closed)');
   }
   return attachment.name + (attachment.truncated ? ' · first 3,000 characters' : '');
 }
@@ -2673,7 +2762,12 @@ function saveSessions() {
   // ones (the chat text stays) until the chats fit.
   while (true) {
     try {
-      localStorage.setItem('hfx_sessions', JSON.stringify(sessions));
+      localStorage.setItem('hfx_sessions', JSON.stringify(sessions, function(key, value) {
+        if (key === 'sound' && value && typeof value.sound === 'string') {
+          return {seconds: value.seconds, duration: value.duration, cut: value.cut, dropped: true};
+        }
+        return value;
+      }));
       break;
     } catch (error) {
       if (!dropOldestPicture()) {
@@ -3331,6 +3425,13 @@ function appendMsgToDOM(role, text, attachment, reasoning, reasoningSeconds, mod
         strip.appendChild(still);
       });
       uBub.appendChild(strip);
+    } else if (attachment && attachment.kind === 'audio' && hasSound(attachment)) {
+      var player = mk('audio', 'u-audio');
+      player.controls = true;
+      player.preload = 'none';
+      player.src = attachment.sound.sound;
+      player.title = attachmentDisplayName(attachment);
+      uBub.appendChild(player);
     } else if (attachment) {
       var fileChip = mk('div', 'attachment-chip');
       var fileIcon = mk('i');
@@ -3515,6 +3616,7 @@ async function nameChat(sess, modelId) {
       genkey: 'HFXT' + Date.now().toString(36)
     };
     if (promptImage) payload.images = visualsOf(promptImage).map(function(url) { return url.split(',')[1]; });
+    if (promptSound) payload.audio = [promptSound.sound.sound.split(',')[1]];
     var response = await fetch('http://localhost:5001/api/v1/generate', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
     });
@@ -3760,6 +3862,7 @@ function showUpdateModal() {
 // KoboldCpp can see pictures only when it was started with the model's vision file
 // (--mmproj). The desktop app downloads that file once (Settings > Voice & pictures).
 var visionReady = false;
+var audioReady = false;  // the vision file also has Gemma 4's audio encoder (KoboldCpp reports "audio")
 var visionSetup = null;
 var visionPollTimer = null;
 var MAX_IMAGE_SIDE = 1536;
@@ -3769,8 +3872,10 @@ async function refreshVisionStatus() {
     var response = await fetch('http://localhost:5001/api/extra/version', {cache: 'no-store'});
     var data = await response.json();
     visionReady = !!data.vision;
+    audioReady = !!data.audio;
   } catch (error) {
     visionReady = false;
+    audioReady = false;
   }
   return visionReady;
 }
@@ -4192,17 +4297,60 @@ async function attachVideo(file) {
   pendingAttachment = waiting;
   updateAttachmentPreview();
   try {
-    var response = await fetch(bridgeUrl('/video/frames') + '&name=' + encodeURIComponent(file.name), {
+    // The sound track comes too whenever the loaded model can listen: Apex 2 uses it, the others ignore it.
+    var response = await fetch(bridgeUrl('/video/frames') + '&name=' + encodeURIComponent(file.name) + (audioReady ? '&sound=1' : ''), {
       method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file
     });
     var data = await response.json();
     if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
     if (pendingAttachment !== waiting) return;  // removed or replaced while it was being read
     pendingAttachment = {kind: 'video', name: file.name, duration: data.duration, frames: data.frames};
+    if ('sound' in data) pendingAttachment.sound = data.sound;  // null: the video has no sound track
   } catch (error) {
     if (pendingAttachment !== waiting) return;
     pendingAttachment = null;
     window.alert('Could not read that video: ' + error.message);
+  }
+  updateAttachmentPreview();
+}
+
+function isAudioFile(file) {
+  return /^audio\//.test(file.type || '') || /\.(wav|mp3|m4a|aac|wma|flac)$/i.test(file.name || '');
+}
+
+// Apex 2 only: the desktop app converts the recording with Windows' own converter (first 2 minutes).
+async function attachAudio(file) {
+  if (!bridgeToken()) {
+    window.alert('Audio can only be used in the HyperFlux desktop app.');
+    return;
+  }
+  if (activeModelId !== 'apex2') {
+    if (!window.confirm('Recordings are listened to by Apex 2. Switch to Apex 2?')) return;
+    HF.setModel('apex2');
+  }
+  if (file.size > 100 * 1024 * 1024) {
+    window.alert('Please choose a recording smaller than 100 MB.');
+    return;
+  }
+  if (!(await refreshVisionStatus()) || !audioReady) {
+    window.alert(APEX2_NEEDS);
+    return;
+  }
+  var waiting = {kind: 'audio', name: file.name, loading: true};
+  pendingAttachment = waiting;
+  updateAttachmentPreview();
+  try {
+    var response = await fetch(bridgeUrl('/audio/read') + '&name=' + encodeURIComponent(file.name), {
+      method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: file
+    });
+    var data = await response.json();
+    if (!response.ok) throw new Error(data.error || ('HTTP ' + response.status));
+    if (pendingAttachment !== waiting) return;  // removed or replaced while it was being read
+    pendingAttachment = {kind: 'audio', name: file.name, sound: data};
+  } catch (error) {
+    if (pendingAttachment !== waiting) return;
+    pendingAttachment = null;
+    window.alert('Could not read that recording: ' + error.message);
   }
   updateAttachmentPreview();
 }
@@ -4770,6 +4918,7 @@ var HF = (function(){
       if (!file) return;
       if (isImageFile(file)) { attachImage(file); return; }
       if (isVideoFile(file)) { attachVideo(file); return; }
+      if (isAudioFile(file)) { attachAudio(file); return; }
       if (file.size > 1024 * 1024) {
         window.alert('Please choose a text file smaller than 1 MB.');
         return;
@@ -4840,7 +4989,7 @@ var HF = (function(){
       var attachment = pendingAttachment;
       if ((!prompt && !attachment) || isGenerating) return;
       if (attachment && attachment.loading) { window.alert('HyperFlux is still reading the video. Send again in a moment.'); return; }
-      if (!prompt && attachment) prompt = attachment.kind === 'image' ? 'Describe this picture.' : attachment.kind === 'video' ? 'Describe what happens in this video.' : 'Please review the attached file.';
+      if (!prompt && attachment) prompt = attachment.kind === 'image' ? 'Describe this picture.' : attachment.kind === 'video' ? 'Describe what happens in this video.' : attachment.kind === 'audio' ? 'What is said in this recording?' : 'Please review the attached file.';
       var readMatch = prompt.match(/^\/read(?:\s+(.*))?$/i);
       if (readMatch && !attachment) {
         var readTask = (readMatch[1] || '').trim() || 'Review and explain this file.';
@@ -4925,6 +5074,10 @@ var HF = (function(){
         var modelPrompt = prompt;
         var statusNode = document.getElementById('content-' + aiRowId);
         // A model that can't see gets the picture as notes: its text (OCR) and/or a description.
+        if (attachment && attachment.kind === 'audio' && !(requestModel === 'apex2' && audioReady && hasSound(attachment))) {
+          throw new Error(requestModel !== 'apex2' ? 'Audio is listened to by Apex 2. Choose Apex 2 in the model menu and send it again.'
+            : !hasSound(attachment) ? 'This recording\u2019s sound isn\u2019t kept after HyperFlux closes. Attach it again.' : APEX2_NEEDS);
+        }
         if (hasPicture(attachment) && !visionReady) {
           await readPicture(attachment, prompt, statusNode, requestController.signal);
         } else if (hasVideo(attachment) && !visionReady) {
@@ -4964,6 +5117,7 @@ var HF = (function(){
           throw new Error('Image input is off. Turn it on in Settings > Voice & pictures.');
         }
         if (promptImage) generationPayload.images = visualsOf(promptImage).map(function(url) { return url.split(',')[1]; });
+        if (promptSound) generationPayload.audio = [promptSound.sound.sound.split(',')[1]];
         // The prompt already opened the thought channel, so the reply starts inside it.
         var reply = usesGemmaThinking(thinkingExempt) ? THINK_PREFILL : '';
         var replyPrefixLength = reply.length;

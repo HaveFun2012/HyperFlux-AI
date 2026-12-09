@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-from hyperflux.desktop import ocr, video
+from hyperflux.desktop import ocr, sound, video
 from hyperflux.paths import BRIDGE_TOKEN_PATH, KOBOLD_LOG_PATH
 from hyperflux.search import research
 
@@ -197,7 +197,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
                          "/local-models/switch", "/vision/install", "/update/install", "/update/skip",
                          "/update/prompted", "/image-helper/enable", "/image-helper/disable",
                          "/image-helper/wake", "/image-helper/used",
-                         "/image-helper/runner-cpu", "/image-helper/runner-igpu", "/image/read", "/video/frames", "/performance"):
+                         "/image-helper/runner-cpu", "/image-helper/runner-igpu", "/image/read", "/video/frames", "/audio/read", "/performance"):
             self._discard_body()
             self._send_json(404, {"error": "Not found."})
             return
@@ -229,6 +229,9 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             return
         if route == "/video/frames":
             self._video_frames()
+            return
+        if route == "/audio/read":
+            self._audio_read()
             return
         if route == "/image/read":
             self._read_image_text()
@@ -316,9 +319,10 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         except OSError as error:
             self._send_json(500, {"error": f"The settings could not be saved: {error}"})
 
-    def _video_frames(self):
-        """/video/frames?name=clip.mp4 with the video file as the body -> {duration, frames:
-        [{time, image}]}: still frames taken by Windows' own decoder, for a model to look at."""
+    def _receive_media(self, accepts, max_bytes, what, prefix):
+        """Save an uploaded file (the request body) to a temporary file and return its path, or
+        None after answering with the reason it was refused. Only the extension comes from the
+        request; the file's name is ours. The caller deletes the file."""
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -326,30 +330,48 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         name = (parse_qs(urlsplit(self.path).query).get("name") or [""])[0]
         problem = None
         if not self._log_token_is_valid():
-            problem = (403, "Reading videos is only available in the HyperFlux desktop app.")
-        elif not video.is_video_name(name):
-            problem = (415, "That isn't a video format HyperFlux can read.")
-        elif not 1 <= length <= video.MAX_VIDEO_BYTES:
-            problem = (413, f"The video must be smaller than {video.MAX_VIDEO_BYTES // (1024 * 1024)} MB.")
+            problem = (403, f"Reading {what}s is only available in the HyperFlux desktop app.")
+        elif not accepts(name):
+            problem = (415, f"That isn't a {what} format HyperFlux can read.")
+        elif not 1 <= length <= max_bytes:
+            problem = (413, f"The {what} must be smaller than {max_bytes // (1024 * 1024)} MB.")
         if problem:
             self._drain(length)
             self._send_json(problem[0], {"error": problem[1]})
-            return
-        # Only the extension comes from the request; the file's name is ours.
-        handle, temporary = tempfile.mkstemp(suffix=Path(name).suffix.lower(), prefix="hyperflux-video-")
+            return None
+        handle, temporary = tempfile.mkstemp(suffix=Path(name).suffix.lower(), prefix=prefix)
         try:
             with os.fdopen(handle, "wb") as target:
                 remaining = length
-                while remaining:  # copied in pieces so a large video is never held in memory
+                while remaining:  # copied in pieces so a large file is never held in memory
                     piece = self.rfile.read(min(remaining, 1024 * 1024))
                     if not piece:
-                        raise ValueError("The video did not arrive completely.")
+                        raise ValueError(f"The {what} did not arrive completely.")
                     target.write(piece)
                     remaining -= len(piece)
-            result = video.extract_frames(temporary)
-        except ValueError as error:
+        except (ValueError, OSError) as error:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
             self._send_json(400, {"error": str(error)})
+            return None
+        return temporary
+
+    def _video_frames(self):
+        """/video/frames?name=clip.mp4[&sound=1] with the video file as the body -> {duration,
+        frames: [{time, image}], sound?}: still frames taken by Windows' own decoder, for a model to
+        look at, and with sound=1 also its sound track for Apex 2 (sound is null when it has none)."""
+        temporary = self._receive_media(video.is_video_name, video.MAX_VIDEO_BYTES, "video", "hyperflux-video-")
+        if temporary is None:
             return
+        try:
+            result = video.extract_frames(temporary)
+            if (parse_qs(urlsplit(self.path).query).get("sound") or [""])[0] == "1":
+                try:
+                    result["sound"] = sound.extract_sound(temporary)
+                except (OSError, subprocess.SubprocessError):
+                    result["sound"] = None  # the pictures still help without it
         except (OSError, subprocess.SubprocessError) as error:
             self._send_json(502, {"error": " ".join(str(error).split())})
             return
@@ -360,9 +382,30 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
                 pass
         self._send_json(200, result)
 
+    def _audio_read(self):
+        """/audio/read?name=talk.mp3 with the audio file as the body -> {sound, seconds, duration, cut}:
+        its first two minutes as 16 kHz mono WAV, for Apex 2 to listen to."""
+        temporary = self._receive_media(sound.is_audio_name, sound.MAX_AUDIO_BYTES, "audio file", "hyperflux-audio-")
+        if temporary is None:
+            return
+        try:
+            result = sound.extract_sound(temporary)
+        except (OSError, subprocess.SubprocessError) as error:
+            self._send_json(502, {"error": " ".join(str(error).split())})
+            return
+        finally:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+        if result is None:
+            self._send_json(422, {"error": "This file has no sound HyperFlux can read."})
+            return
+        self._send_json(200, result)
+
     def _drain(self, length):
         """Read and throw away a refused upload, so the client gets the reason instead of a reset."""
-        remaining = min(max(length, 0), video.MAX_VIDEO_BYTES)
+        remaining = min(max(length, 0), max(video.MAX_VIDEO_BYTES, sound.MAX_AUDIO_BYTES))
         while remaining:
             piece = self.rfile.read(min(remaining, 1024 * 1024))
             if not piece:

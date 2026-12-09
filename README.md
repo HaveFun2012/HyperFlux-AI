@@ -4,12 +4,13 @@ HyperFlux AI is a local Windows assistant built around a GGUF model served by Ko
 
 ## Features
 
-**Models.** Three HyperFlux models run on the same local model and differ in speed, thinking and answer length:
+**Models.** Four HyperFlux models run on the same local model and differ in speed, thinking and answer length; Apex 2 can also listen:
 
 | Model | Thinking | Best for |
 | :--- | :--- | :--- |
 | Flash 1 | Never | Quick everyday questions |
 | Apex 1 (default) | **Think** button, off by default | Most tasks |
+| Apex 2 | **Think** button, off by default | Apex 1 that can also listen: audio recordings and the sound of videos (desktop app) |
 | Horizon 1 | Always, in depth | Hard maths, code, analysis and planning |
 
 Riddles and real-world "what happens if" questions think automatically even with **Think** off.
@@ -22,6 +23,7 @@ Riddles and real-world "what happens if" questions think automatically even with
 - **Pictures with any model:** a model that can't see (Granite, Qwen...) still gets your picture. HyperFlux reads its text with the OCR built into Windows (offline, nothing to install; small text is enlarged and read again) and passes it on as notes, so screenshots, coordinates, receipts and error messages work out of the box. For questions about what is *in* a picture, such as the background, colours or objects, turn on the **image helper** in **Settings → Voice & pictures**: a second, small server (Gemma 4 E2B, up to about 4.4 GB one-time download, less if you already have the Gemma 4 E2B model) that runs on the CPU, looks at the picture with your question in mind, and tells the main model what it sees. On a PC with integrated graphics you can run its picture reader there instead (**Run the helper on**); the processor is the default and recommended, because integrated graphics usually draws the desktop too, so Windows and other apps can lag while it works. It starts only when a picture needs it, sleeps after 10 idle minutes, and is refused on PCs with less than 8 GB of RAM. While it is on, **both servers show in the top bar**. Text questions go straight to OCR and scene questions straight to the helper; if neither can answer, HyperFlux says so right away instead of making you wait.
 - **Videos (experimental):** attach a video with the paperclip (up to 300 MB) and ask about it. HyperFlux takes still frames spread through it (2 for a clip of up to 3 seconds, 4 up to a minute, 6 for longer ones) with the video decoder built into Windows, so there is nothing extra to install; H.264 MP4, which phones record, works. A model that can see (Gemma 4 with image input) looks at the frames directly; other models get each frame's text and, with the image helper, a description. It sees only those moments, **not the movement between them, and it cannot hear the sound**, and it is told to say so. It is slow on a modest PC: 3 frames took about a minute with Gemma 4 E4B on a 4 GB graphics card. Desktop app only; the video itself is never saved, only the frames.
 - **Knows its own app:** ask what HyperFlux can do, or how to use a feature, and the model answers from a short built-in guide that matches the current setup (whether it can see pictures, whether the image helper is on, desktop app or browser). The guide is added only for questions about the app, so other chats keep their context and speed.
+- **Listening (Apex 2):** choose **Apex 2** in the model menu, then attach a recording (MP3, M4A, WAV, WMA or FLAC, up to 100 MB) with the paperclip and ask about it. In Apex 2, videos are heard too: it watches the frames and listens to the sound track. It uses only Gemma 4's own audio reader, which is in the same vision file as image input, so it needs a Gemma 4 model with image input turned on and nothing else to download. Windows' own converter turns the sound into 16 kHz mono; only the first 2 minutes are used (about 3,000 tokens of conversation memory) and the answer says when a recording was cut. Sound isn't saved with the chat: follow-up questions can use it while HyperFlux stays open. Measured with Gemma 4 E4B on a GTX 1050 4 GB: a 6-second clip was written down word for word in about 13 s, and a 2-minute recording took about 50 s.
 - **Read aloud:** a **Read aloud** button under every answer speaks it with the Windows voices; the voice is chosen (and can be tried) in **Settings → Voice & pictures**.
 - **Custom instructions:** tell HyperFlux about yourself once (**Settings → Personal**, up to 1,500 characters), and it is sent with every message.
 - **Personas:** Default, Tutor, Coder, Concise or Friendly change the tone (**Settings → Personal** or `/persona tutor`).
@@ -56,6 +58,7 @@ src/
                            image_helper.py runs the optional second (picture-reading) server
                            ocr.py reads picture text with Windows OCR (PowerShell)
                            video.py takes still frames from a video with Windows' decoder
+                           sound.py turns audio or a video's sound into 16 kHz WAV for Apex 2
   web/                     HyperFlux Web.html and logo_hyperflux/ images
   data/                    hf_brain.json (local canned answers)
   scripts/                 setup_assets.ps1, Run_HyperFlux_Terminal.bat, Start_HyperFlux_Server.bat,

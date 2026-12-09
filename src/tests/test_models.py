@@ -43,6 +43,17 @@ class ModelTierTests(unittest.TestCase):
             self.assertNotIn("Gen 1", prompt)
             self.assertIn("not in underlying intelligence", prompt)
 
+    def test_apex2_listens_and_otherwise_works_like_apex1(self):
+        prompt = self._payload("apex2", think=False)["prompt"]
+        self.assertIn("You are Apex 2", prompt)
+        self.assertIn("hear audio recordings", prompt)
+        self.assertIn("Without a recording or a video, work exactly like Apex 1", prompt)
+        self.assertIn("Have a view.", prompt)  # Apex 1's own style follows
+        self.assertNotIn("You are Apex 1", prompt)
+        self.assertIn("<|think|>", self._payload("apex2", think=True)["prompt"])  # Think button, like Apex 1
+        self.assertIn("HyperFlux offers four models", prompt)
+        self.assertEqual(list(MODELS), ["flash", "apex", "apex2", "horizon"])
+
     def test_flash_never_thinks_and_stays_short(self):
         payload = self._payload("flash", think=True)
         self.assertNotIn("<|think|>", payload["prompt"])

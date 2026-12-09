@@ -1,8 +1,9 @@
-"""The three HyperFlux models: Flash 1, Apex 1 and Horizon 1.
+"""The HyperFlux models: Flash 1, Apex 1, Apex 2 and Horizon 1.
 
-All three run on the same locally loaded model (through KoboldCpp). They differ in
+All of them run on the same locally loaded model (through KoboldCpp). They differ in
 how much they think, how long they may answer, and their instructions; not in the
-underlying intelligence. The desktop page keeps a copy of these definitions in
+underlying intelligence. Apex 2 is Apex 1 that can also listen, with Gemma 4's own audio reader
+(audio recordings and the sound of videos, in the desktop app). The desktop page keeps a copy of these definitions in
 HyperFlux Web.html (MODEL_TIERS) - keep the two in step.
 
 thinking: "never"  - never thinks (Think button is off and locked)
@@ -165,6 +166,33 @@ MODELS = {
         ],
     },
 }
+
+# Apex 2: Apex 1 that can also listen, with Gemma 4's own audio reader (strictly the model's built-in
+# abilities: no other model or service). Its media rules come first, then Apex 1's own style.
+APEX2_MEDIA_STYLE = [
+    "You are Apex 2, the HyperFlux model that listens and watches, using Gemma 4's own audio and "
+    "vision: you can hear audio recordings and the sound of videos, and see a video's frames.",
+    "When a recording or a video is included, answer from what you actually hear and see. Quote "
+    "short phrases exactly when it matters, give times as m:ss when you can, and say when speech is "
+    "unclear, overlapping or in a language you can't follow.",
+    "Never invent words that were not said or things that were not shown. If only part of a "
+    "recording was included, say that your answer covers only that part.",
+    "Without a recording or a video, work exactly like Apex 1.",
+]
+MODELS = {
+    **{key: value for key, value in MODELS.items() if key != "horizon"},
+    "apex2": {
+        "name": "HyperFlux Apex 2",
+        "short": "Apex 2",
+        "purpose": "Listens and watches: audio, and videos with their sound.",
+        "lineup": "Apex 1 that can also listen to audio and to the sound of videos",
+        "thinking": "toggle",
+        "max_length": None,
+        "style": APEX2_MEDIA_STYLE + MODELS["apex"]["style"][1:],
+        "examples": MODELS["apex"]["examples"],
+    },
+    "horizon": MODELS["horizon"],
+}
 DEFAULT_MODEL = "apex"
 
 # Personas change the tone on top of the active model's rules. Keep in step with
@@ -247,8 +275,9 @@ def style_examples(model_id):
 def model_lineup():
     """One sentence describing all models, for the system prompt."""
     names = ", ".join(f"{m['short']} ({m['lineup']})" for m in MODELS.values())
+    count = {3: "three", 4: "four", 5: "five"}.get(len(MODELS), str(len(MODELS)))
     return (
-        f"HyperFlux offers three models: {names}. All three run on the same locally loaded "
+        f"HyperFlux offers {count} models: {names}. All {count} run on the same locally loaded "
         "model through KoboldCpp; they differ in how much they think, how long they answer "
         "and their instructions, not in underlying intelligence."
     )
