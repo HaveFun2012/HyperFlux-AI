@@ -98,5 +98,28 @@ class AutoTests(unittest.TestCase):
         self.assertIn(REALITY_CHECK_HINT, prompt)
 
 
+
+
+class EarlierFilesTests(unittest.TestCase):
+    def test_reading_a_new_file_leaves_earlier_file_contents_out(self):
+        from hyperflux.core.engine import HyperFluxEngine
+        from hyperflux.core.prompts import FILE_LEFT_OUT, build_file_prompt
+        engine = HyperFluxEngine.__new__(HyperFluxEngine)
+        engine.max_context_length, engine.model_id, engine.max_length = 8192, "cipher", 1024
+        engine.last_model_id = None
+        old = build_file_prompt("Explain this code.", "1.py", "aktif = 1\nwhile aktif == 1:\n    pass\n", False)
+        engine.chat_history = [{"user": old, "assistant": "It loops."}, {"user": "why?", "assistant": "Because."}]
+        new = build_file_prompt("Explain this code.", "index.html", "<html></html>", False)
+        prompt = engine._build_context_prompt("system", new, thinking=False)
+        self.assertNotIn("aktif", prompt)
+        self.assertIn(FILE_LEFT_OUT, prompt)
+        self.assertIn("File: 1.py", prompt)
+        self.assertIn("<html></html>", prompt)
+        self.assertIn("Answer about this file (index.html) only", prompt)
+        self.assertIn("don't copy it back", prompt)
+        # a follow-up question without a new file still sees the file
+        self.assertIn("aktif", engine._build_context_prompt("system", "and line 2?", thinking=False))
+
+
 if __name__ == "__main__":
     unittest.main()

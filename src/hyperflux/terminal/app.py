@@ -224,6 +224,11 @@ def run_terminal():
 
     def redraw():
         """Clear the screen and reprint the whole chat at the window's current size."""
+        nonlocal server_ok
+        if not server_ok:  # it may have finished loading since the terminal opened
+            server_ok = kobold.fetch_model_name() is not None
+            if server_ok:
+                engine._load_model_name()
         UI.redraw(engine.model_name, engine.read_folder, get_model(engine.model_id)["short"], server_ok)
 
     while True:
@@ -249,7 +254,7 @@ def run_terminal():
             engine.last_context_tokens = None
             transcript = []
             UI.log.clear()
-            console.clear()
+            UI.clear_screen()
             server_ok = kobold.fetch_model_name() is not None
             _header(engine, server_ok)
             continue

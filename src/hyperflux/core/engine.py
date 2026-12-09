@@ -8,7 +8,6 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import requests
-from rich.live import Live
 from rich.markdown import Markdown
 from rich.text import Text
 
@@ -33,6 +32,8 @@ from hyperflux.core.prompts import (
     build_capabilities,
     build_system_instruction,
     build_gemma4_prompt,
+    drop_file_bodies,
+    has_file_body,
     THINK_PREFILL,
     build_thinking_instruction,
     reality_check_hint,
@@ -42,7 +43,7 @@ from hyperflux.search import research
 from hyperflux.search import text as search_text
 from hyperflux.search.web_search import search_web as run_web_search
 # The terminal panel is drawn while tokens stream in (skipped when quiet=True).
-from hyperflux.terminal.ui import UI, console
+from hyperflux.terminal.ui import UI, TailLive, console
 
 _PRINTED_TOOL_CALL = re.compile(
     r"\b(?:google_search|web_search|browser_search)\s*\.\s*(?:search|query|run)\s*\(",
@@ -188,9 +189,13 @@ class HyperFluxEngine:
         included), so the prompt only gets what's left.
         """
         prompt_tokens = max(512, self.max_context_length - self.reply_budget())
+        history = [(exchange["user"], exchange["assistant"]) for exchange in self.chat_history]
+        if has_file_body(user_prompt):
+            # A new file is being read: earlier files would only muddle which one is meant.
+            history = [(drop_file_bodies(user), answer) for user, answer in history]
         return build_gemma4_prompt(
             system_instruction,
-            [(exchange["user"], exchange["assistant"]) for exchange in self.chat_history],
+            history,
             user_prompt,
             thinking,
             prompt_tokens * Config.ESTIMATED_CHARS_PER_TOKEN,
@@ -245,11 +250,12 @@ class HyperFluxEngine:
         try:
             generation_started = time.perf_counter()
             thought_seconds = None
-            live_context = nullcontext(None) if quiet else Live(
+            # While it streams only the latest lines that fit are drawn; the whole answer is
+            # printed when it is done.
+            live_context = nullcontext(None) if quiet else TailLive(
                 UI.assistant_panel("", "Thinking..." if thinking_enabled else "Working..."),
                 console=console,
                 refresh_per_second=8,
-                transient=False,
             )
             with live_context as live:
                 # The prompt already opened the thought channel, so the reply starts inside it.

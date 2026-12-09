@@ -189,7 +189,8 @@ class ResizeRedrawTests(unittest.TestCase):
         with patch.object(ui, "console", wide):
             ui.UI.redraw("Gemma", None, "Cipher 1")
         output = wide.file.getvalue()
-        self.assertTrue(output.startswith("\x1b[3J"))
+        # screen first, then scrollback, or Windows Terminal keeps the old layout
+        self.assertTrue(output.startswith("\x1b[H\x1b[2J\x1b[3J"))
         self.assertEqual(ui.UI.drawn_width, 120)
         self.assertIn("explain this", output)
         # laid out again: the 150-character answer now fits on two lines, not five
@@ -222,6 +223,31 @@ class PathWithSpacesTests(unittest.TestCase):
                              ("My Project/app 1.py", "check it"))
             self.assertEqual(split_path_argument(engine, "missing.py note"), ("missing.py", "note"))
             self.assertIsNone(split_path_argument(engine, "   "))
+
+
+class LongAnswerTests(unittest.TestCase):
+    ANSWER = "\n\n".join(f"part {number}." for number in range(1, 41))
+
+    def screen(self):
+        return Console(file=io.StringIO(), width=60, height=12, force_terminal=True, color_system=None,
+                       theme=ui.custom_theme)
+
+    def test_a_streaming_answer_taller_than_the_window_shows_its_latest_lines(self):
+        screen = self.screen()
+        screen.print(ui.LiveTail(ui.UI.assistant_panel(self.ANSWER)))
+        shown = screen.file.getvalue().splitlines()
+        self.assertLessEqual(len(shown), 12 - ui.LiveTail.RESERVE)
+        self.assertIn("more lines above", shown[0])
+        self.assertIn("part 40.", shown[-1])
+        self.assertNotIn("part 1.", screen.file.getvalue())
+
+    def test_the_whole_answer_is_printed_when_it_is_done(self):
+        screen = self.screen()
+        with ui.TailLive(ui.UI.assistant_panel(""), console=screen, auto_refresh=False) as live:
+            live.update(ui.UI.assistant_panel(self.ANSWER), refresh=True)
+        output = screen.file.getvalue()
+        self.assertIn("part 1.", output)
+        self.assertIn("part 40.", output)
 
 
 if __name__ == "__main__":

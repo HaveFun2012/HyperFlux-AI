@@ -9,9 +9,11 @@ import time
 
 from rich import box
 from rich.console import Console, Group, RenderableType
+from rich.live import Live
 from rich.markdown import Markdown
 from rich.padding import Padding
 from rich.panel import Panel
+from rich.segment import Segment, Segments
 from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
@@ -49,6 +51,48 @@ class _Ticking:
         yield text
 
 
+class LiveTail:
+    """What the live display draws while an answer streams: the answer's latest lines that fit the
+    window. A live area taller than the window gets cut off at the bottom ("…"), so a long answer
+    looked stuck; the full answer is printed once it is done."""
+
+    RESERVE = 2  # rows left free below the live area
+
+    def __init__(self, renderable):
+        self.renderable = renderable
+
+    def __rich_console__(self, console, options):
+        room = max(4, console.size.height - self.RESERVE)
+        lines = console.render_lines(self.renderable, options.update(height=None), pad=False)
+        if len(lines) > room:
+            hidden = len(lines) - (room - 1)
+            yield Text(f"  ↑ {hidden} more line{'s' if hidden != 1 else ''} above · all of it is shown when done",
+                       style="dim", no_wrap=True, overflow="ellipsis")
+            lines = lines[-(room - 1):]
+        for line in lines:
+            yield Segments(line)
+            yield Segment.line()
+
+
+class TailLive(Live):
+    """A live display that shows only what fits the window while it runs (LiveTail), then prints
+    the last thing it showed in full when it stops."""
+
+    def __init__(self, renderable, **kwargs):
+        self.latest = renderable
+        super().__init__(LiveTail(renderable), transient=True, **kwargs)
+
+    def update(self, renderable, *, refresh=False):
+        self.latest = renderable
+        super().update(LiveTail(renderable), refresh=refresh)
+
+    def stop(self):
+        was_running = self.is_started
+        super().stop()
+        if was_running and self.latest is not None:
+            self.console.print(self.latest)
+
+
 def _bulleted(bullet: Text, body: RenderableType) -> Table:
     """A bullet in its own narrow column, so wrapped lines stay indented under the text."""
     grid = Table.grid(padding=(0, 1))
@@ -79,11 +123,17 @@ class UI:
         UI.log.append(items)
 
     @staticmethod
+    def clear_screen():
+        """Clear the screen, then the scrollback: Windows Terminal moves the screen into the
+        scrollback when it is cleared, so the other order leaves the old layout above."""
+        console.file.write("\x1b[H\x1b[2J\x1b[3J\x1b[H")
+        console.file.flush()
+
+    @staticmethod
     def redraw(model_name, folder=None, mode=None, server_ok=True):
         """Clear the screen and its scrollback, then print the welcome box and the whole chat again
         at the current width."""
-        console.file.write("\x1b[3J")  # scrollback too, or the old layout stays above
-        console.clear()
+        UI.clear_screen()
         UI.header(model_name, folder, mode, server_ok)
         for items in UI.log:
             for item in items:
