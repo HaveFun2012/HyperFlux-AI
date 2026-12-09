@@ -207,6 +207,7 @@ def _start_bridge(engine):
 
 def run_terminal():
     engine = HyperFluxEngine()
+    engine.on_auto_pick = lambda model_id, reason: UI.render_action("Auto", get_model(model_id)["short"], reason)
     transcript = []
     search_bridge = _start_bridge(engine)
     _header(engine, kobold.fetch_model_name() is not None)

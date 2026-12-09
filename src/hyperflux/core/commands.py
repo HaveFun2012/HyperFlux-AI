@@ -9,7 +9,7 @@ from pathlib import Path
 
 from hyperflux import paths
 from hyperflux.config import Config
-from hyperflux.core.models import (MAX_CUSTOM_INSTRUCTIONS, MODELS, PERSONAS, current_models, get_model,
+from hyperflux.core.models import (AUTO_ID, MAX_CUSTOM_INSTRUCTIONS, MODELS, PERSONAS, current_models, get_model,
                                    old_models)
 from hyperflux.core.prompts import build_file_prompt
 
@@ -140,15 +140,18 @@ def _system_status(engine):
 
 
 def _set_model(engine, value):
-    choices = " | ".join(MODELS)
+    choices = " | ".join([AUTO_ID] + current_models() + old_models())
     if value:
-        if value not in MODELS:
+        if value not in MODELS and value != AUTO_ID:
             return f"Unknown model. Usage: /model {choices}"
         engine.model_id = value
     model = get_model(engine.model_id)
     lines = [f"Active model: **{model['name']}**. {model['purpose']}", ""]
-    if engine.model_id != "cipher":
+    if engine.model_id == AUTO_ID:
+        lines[0] += " Each answer shows which model it picked."
+    if engine.model_id not in ("cipher", AUTO_ID):
         lines[0] += " For code, `/model cipher` is made for it."
+    lines.append(f"- `/model {AUTO_ID}`: Auto. {get_model(AUTO_ID)['purpose']}")
     if engine.model_id == "apex2":
         lines[0] += " (Listening works in the desktop app; here Apex 2 answers like Apex 1.)"
     lines += [f"- `/model {key}`: {MODELS[key]['short']}. {MODELS[key]['purpose']}" for key in current_models()]

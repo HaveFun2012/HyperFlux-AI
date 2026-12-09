@@ -6,8 +6,8 @@ from datetime import datetime
 
 from hyperflux.config import Config
 from hyperflux.core.models import (
-    COMMON_STYLE,
     DEFAULT_MODEL,
+    common_style,
     DEFAULT_PERSONA,
     custom_instructions_block,
     persona_rules,
@@ -207,7 +207,7 @@ def build_capabilities(model_name):
 def build_system_instruction(capabilities, model_id=DEFAULT_MODEL, persona=DEFAULT_PERSONA,
                              custom_instructions=""):
     model = get_model(model_id)
-    style = "\n".join(f"- {rule}" for rule in model["style"] + persona_rules(persona) + COMMON_STYLE)
+    style = "\n".join(f"- {rule}" for rule in model["style"] + persona_rules(persona) + common_style(model_id))
     examples = style_examples(model_id)
     custom = custom_instructions_block(custom_instructions)
     today = datetime.now().astimezone().strftime("%A, %B %d, %Y")

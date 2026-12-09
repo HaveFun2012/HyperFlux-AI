@@ -18,11 +18,14 @@ from hyperflux.core import kobold, routing
 from hyperflux.core.commands import handle_runtime_command
 from hyperflux.core.formatting import repair_collapsed_tables
 from hyperflux.core.math_solver import SafeMathSolver
+from hyperflux.core.auto import pick_model
 from hyperflux.core.models import (
+    AUTO_ID,
     DEFAULT_PERSONA,
     MAX_CUSTOM_INSTRUCTIONS,
     PERSONAS,
     TERMINAL_DEFAULT_MODEL,
+    get_model,
     reply_budget,
 )
 from hyperflux.core.prompts import (
@@ -70,6 +73,10 @@ class HyperFluxEngine:
         self.thinking_enabled = False
         # The terminal is for coding, so it starts in Cipher 1; /model switches.
         self.model_id = TERMINAL_DEFAULT_MODEL
+        # The model that wrote the last answer (Auto's pick when model_id is "auto").
+        self.last_model_id = None
+        # Called with (model id, reason) when Auto picks a model, so the terminal can show it.
+        self.on_auto_pick = None
         # Set with /persona and /instructions; remembered between sessions.
         self.persona = DEFAULT_PERSONA
         self.custom_instructions = ""
@@ -158,9 +165,14 @@ class HyperFluxEngine:
         if len(self.chat_history) > Config.MAX_MEMORY_EXCHANGES:
             self.chat_history.pop(0)
 
-    def reply_budget(self):
+    def model_for(self, text):
+        """The model that answers `text`: the chosen one, or Auto's pick."""
+        return pick_model(text)[0] if self.model_id == AUTO_ID else self.model_id
+
+    def reply_budget(self, model_id=None):
         """Reply tokens for the active model (Flash is capped, Horizon gets more room)."""
-        return reply_budget(self.model_id, self.max_length, self.max_context_length)
+        return reply_budget(model_id or self.last_model_id or self.model_id, self.max_length,
+                            self.max_context_length)
 
     def _build_context_prompt(self, system_instruction, user_prompt, thinking=True):
         """Gemma 4 prompt with as much recent history as fits.
@@ -190,17 +202,21 @@ class HyperFluxEngine:
         remember_as: what to keep in the chat history instead of user_prompt (e.g. the
         user's question, not the long prompt with web sources).
         """
-        system_instruction = self.system_instruction or build_system_instruction(
-            self.get_capabilities(), self.model_id, self.persona, self.custom_instructions
-        )
         # Whether to think (and the riddle hint) depends on what the user wrote, not on
         # instructions the app wrapped around it (a research prompt says "explain how...").
         intent = remember_as or user_prompt
-        thinking_enabled = wants_thinking(intent, self.thinking_enabled, self.model_id)
-        system_instruction += "\n\n" + build_thinking_instruction(
-            intent, self.thinking_enabled, self.model_id
+        model_id = self.model_for(intent)
+        self.last_model_id = model_id
+        if self.model_id == AUTO_ID and self.on_auto_pick is not None and not quiet:
+            self.on_auto_pick(model_id, pick_model(intent)[1])
+        system_instruction = self.system_instruction or build_system_instruction(
+            self.get_capabilities(), model_id, self.persona, self.custom_instructions
         )
-        hint = reality_check_hint(intent)
+        thinking_enabled = wants_thinking(intent, self.thinking_enabled, model_id)
+        system_instruction += "\n\n" + build_thinking_instruction(
+            intent, self.thinking_enabled, model_id
+        )
+        hint = "" if get_model(model_id).get("code") else reality_check_hint(intent)
         if hint:
             system_instruction += "\n\n" + hint
         full_context_prompt = self._build_context_prompt(

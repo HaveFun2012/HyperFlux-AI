@@ -16,9 +16,9 @@ COMMANDS = (
     ("/search", "<question>", "Search the web and answer from the results", "Chat"),
     ("/thinking", "", "Show the thinking behind the last answer", "Chat"),
     ("/export", "", "Save this chat as Markdown in Documents\\HyperFlux exports", "Chat"),
-    ("/model", "cipher|flash|apex2|horizon", "Switch mode: Cipher 1 (coding, default), Flash 1, Apex 2, Horizon 1; "
-     "/model lists old ones too", "Model"),
-    ("/think", "on|off", "Turn thinking on or off (Cipher 1 and Apex 2)", "Model"),
+    ("/model", "auto|cipher|flash|apex2|horizon", "Switch mode: Auto picks per message; Cipher 1 (coding, default), "
+     "Flash 1, Apex 2, Horizon 1; /model lists old ones too", "Model"),
+    ("/think", "on|off", "Turn thinking on or off (Auto, Cipher 1 and Apex 2)", "Model"),
     ("/persona", "default|tutor|coder|concise|friendly", "Change HyperFlux's style", "Model"),
     ("/temp", "<0-2>", "Set the temperature", "Model"),
     ("/length", f"<1-{Config.MAX_MAX_LENGTH}>", "Set the longest answer, in tokens", "Model"),

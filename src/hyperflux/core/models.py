@@ -40,6 +40,20 @@ DEEP_THINKING_GUIDANCE = (
     "on its own and must not repeat your whole thinking."
 )
 NO_THINKING_GUIDANCE = "Answer directly, without a separate thinking section."
+# Cipher 1 thinks like an engineer, not like a riddle solver. Keep in step with CODE_THINKING_GUIDANCE
+# in HyperFlux Web.html.
+CODE_THINKING_GUIDANCE = (
+    "Think like an engineer before you answer. First pin down what the code must do: its inputs, "
+    "its outputs, and the constraints the user gave (language, version, libraries, style). If there "
+    "is code, read it line by line and trace it with one concrete example input, then with an edge "
+    "case (empty, zero, null or None, very large, the wrong type). For a bug, name the likely cause, "
+    "find the exact line that proves it, and rule out the other likely causes. Plan the smallest "
+    "change that fixes it or does the task. Then check your new code: would it run as written, does "
+    "it handle the edge cases, does it keep the behaviour that already worked, and does it add no "
+    "security problem? Run it in your head once more on the example. Do not cut your thinking short.\n"
+    "The user sees your thinking collapsed above the answer, so the answer must stand on its own: "
+    "lead with the code or the cause, and do not repeat your whole thinking."
+)
 
 # Small models tend to give the statistically usual answer instead of checking reality.
 REALITY_CHECK = (
@@ -237,6 +251,7 @@ MODELS = {
         "max_length": None,
         "style": CIPHER_STYLE,
         "examples": CIPHER_EXAMPLES,
+        "code": True,  # its own thinking, and no riddle checks
     },
     "horizon": MODELS["horizon"],
 }
@@ -244,6 +259,17 @@ MODELS = {
 # and /model). Keep in step with OLD_MODELS in HyperFlux Web.html.
 MODELS["apex"] = {**MODELS["apex"], "replaced_by": "apex2"}
 DEFAULT_MODEL = "apex"
+
+# Auto is not a model: it picks one of the models above for each message (hyperflux.core.auto).
+AUTO_ID = "auto"
+AUTO = {
+    "name": "HyperFlux Auto",
+    "short": "Auto",
+    "purpose": "Picks Flash 1, Apex 2, Cipher 1 or Horizon 1 for each message.",
+    "thinking": "toggle",
+    "max_length": None,
+    "style": [],
+}
 TERMINAL_DEFAULT_MODEL = "cipher"
 
 # Personas change the tone on top of the active model's rules. Keep in step with
@@ -305,7 +331,16 @@ def custom_instructions_block(text):
 
 
 def get_model(model_id):
+    if model_id == AUTO_ID:
+        return AUTO
     return MODELS.get(model_id, MODELS[DEFAULT_MODEL])
+
+
+def common_style(model_id):
+    """The rules every model follows; Cipher 1 leaves out the riddle check."""
+    if get_model(model_id).get("code"):
+        return [rule for rule in COMMON_STYLE if rule != REALITY_CHECK]
+    return COMMON_STYLE
 
 
 def current_models():
@@ -353,12 +388,16 @@ def uses_thinking(model_id, thinking_toggle, exempt_message=False, needs_check=F
     mode = get_model(model_id)["thinking"]
     if mode == "never" or exempt_message:
         return False
+    if get_model(model_id).get("code"):
+        needs_check = False  # riddle checks are not for code
     return mode == "always" or bool(thinking_toggle) or needs_check
 
 
 def thinking_guidance(model_id, thinking):
     if not thinking:
         return NO_THINKING_GUIDANCE
+    if get_model(model_id).get("code"):
+        return CODE_THINKING_GUIDANCE
     return DEEP_THINKING_GUIDANCE if get_model(model_id)["thinking"] == "always" else THINKING_GUIDANCE
 
 

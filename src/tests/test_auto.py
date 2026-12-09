@@ -1,0 +1,83 @@
+"""Auto picks a model per message; Cipher 1 thinks like an engineer."""
+
+import unittest
+from unittest.mock import patch
+
+from hyperflux.core.auto import pick_model
+from hyperflux.core.engine import HyperFluxEngine
+from hyperflux.core.models import CODE_THINKING_GUIDANCE, REALITY_CHECK, THINKING_GUIDANCE
+from hyperflux.core.prompts import REALITY_CHECK_HINT
+from tests.test_models import _Stream
+
+# (message, expected model). The desktop page's pickModel is checked against the same list.
+SAMPLES = [
+    ("hi", "flash"),
+    ("What is the capital of Japan?", "flash"),
+    ("how many legs does a spider have", "flash"),
+    ("why is the sky blue?", "apex2"),
+    ("Write me a short poem about the sea", "apex2"),
+    ("Tell me about the history of Rome", "apex2"),
+    ("my python script crashes with TypeError: 'NoneType' object is not subscriptable", "cipher"),
+    ("explain @app.py", "cipher"),
+    ("```js\nconsole.log(1)\n```", "cipher"),
+    ("how do I reverse a list in c++", "cipher"),
+    ("what does main() do in app.js", "cipher"),
+    ("Prove that the square root of 2 is irrational.", "horizon"),
+    ("Here is a riddle: what has keys but can't open locks?", "horizon"),
+    ("Analyze the pros and cons of renting versus buying a house", "horizon"),
+]
+
+
+class AutoTests(unittest.TestCase):
+    def test_picks(self):
+        for message, expected in SAMPLES:
+            self.assertEqual(pick_model(message)[0], expected, message)
+        self.assertEqual(pick_model("what was said?", has_sound=True), ("apex2", "sound attached"))
+        self.assertFalse(any(pick_model(word)[0] == "cipher" for word in ("terror", "mirror", "error rate")))
+
+    def _engine(self):
+        with patch.object(HyperFluxEngine, "_load_model_name"):
+            engine = HyperFluxEngine()
+        engine.model_id = "auto"
+        return engine
+
+    def _prompt(self, engine, question):
+        with patch("hyperflux.core.kobold.requests.post", return_value=_Stream()) as post:
+            engine.query_local_llm(question, quiet=True)
+        return post.call_args.kwargs["json"]
+
+    def test_auto_answers_with_the_picked_model_and_reports_it(self):
+        engine = self._engine()
+        picks = []
+        engine.on_auto_pick = lambda model_id, reason: picks.append((model_id, reason))
+        payload = self._prompt(engine, "fix this: def f(x) return x")
+        self.assertIn("You are Cipher 1", payload["prompt"])
+        self.assertEqual(engine.last_model_id, "cipher")
+        self.assertEqual(engine.model_id, "auto")  # still Auto for the next message
+        self.assertEqual(picks, [])  # quiet: nothing shown
+        payload = self._prompt(engine, "Prove that there are infinitely many primes.")
+        self.assertIn("You are Horizon 1", payload["prompt"])
+        self.assertGreaterEqual(payload["max_length"], 6144)  # Horizon's own room
+        self.assertIn("Auto", engine.handle_runtime_command("/model auto"))
+        self.assertIn("think on", engine.handle_runtime_command("/think on").replace("Thinking is **on**", "think on"))
+
+    def test_cipher_thinks_like_an_engineer_without_riddle_checks(self):
+        with patch.object(HyperFluxEngine, "_load_model_name"):
+            engine = HyperFluxEngine()
+        engine.thinking_enabled = True
+        prompt = self._prompt(engine, "Here is a riddle in my code: why does this loop never end?")["prompt"]
+        self.assertIn(CODE_THINKING_GUIDANCE, prompt)
+        self.assertNotIn(THINKING_GUIDANCE, prompt)
+        self.assertNotIn(REALITY_CHECK_HINT, prompt)
+        self.assertNotIn(REALITY_CHECK, prompt)
+        engine.thinking_enabled = False  # a "riddle" doesn't force Cipher to think
+        self.assertNotIn("<|think|>", self._prompt(engine, "Here is a riddle: what happens if I run this?")["prompt"])
+        engine.model_id = "apex2"  # the other models keep their own thinking and checks
+        engine.thinking_enabled = True
+        prompt = self._prompt(engine, "Here is a riddle: what has keys but can't open locks?")["prompt"]
+        self.assertIn(THINKING_GUIDANCE, prompt)
+        self.assertIn(REALITY_CHECK_HINT, prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()

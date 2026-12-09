@@ -125,8 +125,9 @@ class ModelTierTests(unittest.TestCase):
             self.assertTrue(wants_reality_check(question), question)
         for question in ("What is the capital of Japan?", "Write a function that sorts a list."):
             self.assertFalse(wants_reality_check(question), question)
-        # Every model gets the hint, including Flash, which never thinks.
-        for model_id in MODELS:
+        # Every model but Cipher 1 (code) gets the hint, including Flash, which never thinks.
+        self.assertNotIn(REALITY_CHECK_HINT, self._payload("cipher", scenario)["prompt"])
+        for model_id in (key for key in MODELS if key != "cipher"):
             self.assertIn(REALITY_CHECK_HINT, self._payload(model_id, scenario)["prompt"])
             self.assertNotIn(REALITY_CHECK_HINT, self._payload(model_id)["prompt"])
         # Day and month words in a riddle get a note that they may be names.

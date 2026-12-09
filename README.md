@@ -13,6 +13,10 @@ HyperFlux AI is a local Windows assistant built around a GGUF model served by Ko
 | Cipher 1 (terminal default) | **Think** button, off by default | Code: leads with working code, names the cause of a bug, points out edge cases and security problems |
 | Horizon 1 | Always, in depth | Hard maths, code, analysis and planning |
 
+**Auto.** Choose **Auto** (top of the model menu, or `/model auto` in the terminal) and HyperFlux picks a model for each message: Apex 2 when a recording or a video with sound is attached, Cipher 1 when the message looks like code (code, error names like `TypeError`, file names, `@file`), Horizon 1 for proofs, analysis, riddles and long messages, Flash 1 for greetings and short factual questions, and Apex 2 for everything else. Each answer shows the pick (**Auto · Cipher 1** on the desktop, `● Auto(Cipher 1) ⎿ looks like code` in the terminal). The **Think** button still applies when the pick has one.
+
+**Cipher 1 thinks differently.** With **Think** on, the other models reason like careful generalists and check riddles for traps. Cipher 1 thinks like an engineer instead: it pins down inputs, outputs and constraints, traces the code with an example and an edge case, finds the line behind a bug, plans the smallest change, and runs the new code in its head again. It skips the riddle checks.
+
 **Old models.** A model that a newer one replaced still works, but is listed apart: under **Old models** at the bottom of the desktop model menu (folded unless you're using one), and at the end of `/model` in the terminal.
 
 | Old model | Replaced by | Notes |
