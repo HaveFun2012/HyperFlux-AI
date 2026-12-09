@@ -238,7 +238,8 @@ class LongAnswerTests(unittest.TestCase):
         shown = screen.file.getvalue().splitlines()
         self.assertLessEqual(len(shown), 12 - ui.LiveTail.RESERVE)
         self.assertIn("more lines above", shown[0])
-        self.assertIn("part 40.", shown[-1])
+        self.assertIn("part 40.", shown[-3])  # then a blank line and "Writing…"
+        self.assertIn("Writing…", shown[-1])
         self.assertNotIn("part 1.", screen.file.getvalue())
 
     def test_the_whole_answer_is_printed_when_it_is_done(self):
@@ -248,6 +249,25 @@ class LongAnswerTests(unittest.TestCase):
         output = screen.file.getvalue()
         self.assertIn("part 1.", output)
         self.assertIn("part 40.", output)
+
+    def test_a_streaming_answer_has_a_writing_line_and_the_star_turns(self):
+        screen = self.screen()
+        screen.print(ui.LiveTail(ui.UI.assistant_panel("part 1.")))
+        self.assertIn("Writing…", screen.file.getvalue())
+        self.assertIn("esc to stop", screen.file.getvalue())
+        waiting = self.screen()
+        waiting.print(ui.LiveTail(ui.UI.assistant_panel("", "Working...")))
+        self.assertNotIn("Writing…", waiting.file.getvalue())  # nothing written yet: the star shows instead
+        frames = {ui.spinner_frame(step / ui.SPINNER_FPS) for step in range(len(ui.SPINNER_FRAMES))}
+        self.assertGreater(len(frames), 3)
+        self.assertFalse(set(ui.SPINNER_FRAMES) & set(ui.EMOJI_LOOKING))  # drawn as plain stars
+
+    def test_the_finished_answer_has_no_writing_line(self):
+        screen = self.screen()
+        with ui.TailLive(ui.UI.assistant_panel(""), console=screen, auto_refresh=False) as live:
+            live.update(ui.UI.assistant_panel("done."), refresh=True)
+        printed_after = screen.file.getvalue().rsplit("Writing…", 1)[-1]
+        self.assertIn("done.", printed_after)
 
 
 if __name__ == "__main__":

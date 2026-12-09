@@ -51,10 +51,39 @@ class _Ticking:
         yield text
 
 
+# No ✳ or ✴: Windows draws those as coloured emoji, not as text.
+SPINNER_FRAMES = "·✢✶✻✽✻✶✢"
+EMOJI_LOOKING = "✳✴❇✨"
+SPINNER_FPS = 8
+
+
+def spinner_frame(now=None):
+    """The star for this moment: it grows and shrinks about once a second."""
+    now = time.monotonic() if now is None else now
+    return SPINNER_FRAMES[int(now * SPINNER_FPS) % len(SPINNER_FRAMES)]
+
+
+class _Spinner:
+    """The working bullet: drawn again on every live refresh, so it turns."""
+
+    def __rich_console__(self, console, options):
+        yield Text(spinner_frame(), style="brand")
+
+
+def _writing_line():
+    """"✶ Writing… 14s · esc to stop", under an answer that is still coming in."""
+    elapsed = max(0.0, time.monotonic() - (UI.turn_started or time.monotonic()))
+    line = Text(spinner_frame() + " ", style="brand")
+    line.append("Writing…", style="brand")
+    line.append(f" {elapsed:.0f}s · esc to stop", style="dim")
+    return line
+
+
 class LiveTail:
     """What the live display draws while an answer streams: the answer's latest lines that fit the
-    window. A live area taller than the window gets cut off at the bottom ("…"), so a long answer
-    looked stuck; the full answer is printed once it is done."""
+    window, and a "Writing…" line under them once the answer has started. A live area taller than
+    the window gets cut off at the bottom ("…"), so a long answer looked stuck; the full answer is
+    printed once it is done."""
 
     RESERVE = 2  # rows left free below the live area
 
@@ -62,7 +91,8 @@ class LiveTail:
         self.renderable = renderable
 
     def __rich_console__(self, console, options):
-        room = max(4, console.size.height - self.RESERVE)
+        writing = not getattr(self.renderable, "hyperflux_working", True)
+        room = max(4, console.size.height - self.RESERVE - (2 if writing else 0))
         lines = console.render_lines(self.renderable, options.update(height=None), pad=False)
         if len(lines) > room:
             hidden = len(lines) - (room - 1)
@@ -72,6 +102,9 @@ class LiveTail:
         for line in lines:
             yield Segments(line)
             yield Segment.line()
+        if writing:
+            yield Text("")
+            yield _writing_line()
 
 
 class TailLive(Live):
@@ -249,9 +282,11 @@ class UI:
         if not parts:
             parts.append(Text("Working…", style="brand"))
             working = True
-        # "✻" while it works, "●" once the answer is there.
-        bullet = Text("✻", style="brand") if working and not text else Text("●", style="brand")
-        return _bulleted(bullet, Group(*parts))
+        # A turning star while it works, "●" once the answer is there.
+        bullet = _Spinner() if working and not text else Text("●", style="brand")
+        panel = _bulleted(bullet, Group(*parts))
+        panel.hyperflux_working = working and not text  # LiveTail adds "Writing…" only after this
+        return panel
 
     @staticmethod
     def render_assistant_response(text: str):
