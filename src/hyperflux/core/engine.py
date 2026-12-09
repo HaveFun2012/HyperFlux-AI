@@ -53,6 +53,9 @@ class HyperFluxEngine:
         self.local_brain = {}
         self.chat_history = []
         self.response_rendered_live = False
+        # The terminal's folder for /read and /files with a short path. Reading only: HyperFlux
+        # never runs commands or changes files.
+        self.read_folder = Path.home()
         self.temperature = Config.DEFAULT_TEMPERATURE
         self.max_length = Config.DEFAULT_MAX_LENGTH
         self.max_context_length = Config.MAX_CONTEXT_LENGTH

@@ -1,5 +1,7 @@
 """Terminal chat loop."""
 
+import re
+
 from rich.text import Text
 
 from hyperflux.config import Config
@@ -11,10 +13,12 @@ from hyperflux.terminal.ui import UI, console
 HELP_TEXT = (
     "[bold]Commands[/bold]\n"
     "[user]/help[/user]  Show this help\n"
-    "[user]/read <path> [request][/user]  Read a text file inside the workspace\n"
+    "[user]/read <path> [request][/user]  Read a text file you name and ask about it\n"
+    "[user]/files [folder][/user]  List what is in a folder\n"
+    "[user]/folder [path][/user]  Set the folder that short paths are read from\n"
     "[user]/temp <0-2>[/user]  Set generation temperature\n"
     f"[user]/length <1-{Config.MAX_MAX_LENGTH}>[/user]  Set maximum output tokens (thinking + answer)\n"
-    "[user]/model flash|apex|horizon[/user]  Switch model: Flash 1 (fast), Apex 1 (standard), Horizon 1 (deep thinking)\n"
+    "[user]/model flash|apex|apex2|horizon[/user]  Switch model: Flash 1 (fast), Apex 1 (standard), Apex 2 (listens, desktop only), Horizon 1 (deep thinking)\n"
     "[user]/think on|off[/user]  Turn thinking on or off (Apex 1)\n"
     "[user]/thinking[/user]  Show the model's thinking for the last answer\n"
     "[user]/persona default|tutor|coder|concise|friendly[/user]  Change HyperFlux's style\n"
@@ -25,9 +29,14 @@ HELP_TEXT = (
     "[user]/restart-ui[/user]  Refresh the UI and keep this session\n"
     "[dim]Ctrl+Enter adds a line; Backspace at a line start removes it; Enter sends.[/dim]\n"
     "[user]/exit[/user]  Quit HyperFlux\n\n"
-    "[dim]Example: /read \"hyperflux/core/engine.py\" Find the bug[/dim]\n"
+    "[dim]Example: /read \"C:\\Projects\\app.py\" Find the bug[/dim]\n"
+    "[dim]HyperFlux only reads. It never runs commands or changes files: it suggests commands for you to check and run.[/dim]\n"
     "[dim]Normal messages are sent to your local model.[/dim]"
 )
+
+
+# An answer with a shell code block suggests commands: say that HyperFlux didn't run them.
+SUGGESTED_COMMAND = re.compile(r"```(?:powershell|pwsh|ps1|ps|cmd|bat|batch|bash|sh|zsh|shell|console|terminal)\b", re.IGNORECASE)
 
 
 def _start_bridge(engine):
@@ -79,6 +88,8 @@ def run_terminal():
             response = engine.process_chat(user_input)
             if not engine.response_rendered_live:
                 UI.render_assistant_response(response)
+            if SUGGESTED_COMMAND.search(str(response)):
+                console.print(Text("  HyperFlux never runs commands. Read each one before you run it yourself.", style="dim yellow"))
             transcript.append((user_input, response))
 
         except (KeyboardInterrupt, EOFError):

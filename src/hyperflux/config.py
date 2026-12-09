@@ -14,15 +14,16 @@ class Config:
     # Times a reply that hit max_length is continued automatically.
     MAX_AUTO_CONTINUE = 3
     ESTIMATED_CHARS_PER_TOKEN = 3
-    MAX_READ_FILE_CHARS = 3000
+    MAX_READ_FILE_CHARS = 12000  # about 4,000 tokens: fits an 8K conversation memory
     DEFAULT_TEMPERATURE = 0.70
     MIN_TEMPERATURE = 0.0
     MAX_TEMPERATURE = 2.0
     DEFAULT_MAX_LENGTH = 4096
     MIN_MAX_LENGTH = 1
     MAX_MAX_LENGTH = 6144
-    # /read only opens files inside this folder.
+    # The desktop app's file reading still uses this folder; the terminal reads what the user names.
     WORKSPACE_ROOT = paths.RESOURCE_ROOT
+    MAX_LISTED_ENTRIES = 200
     SEARCH_CONTEXT_MAX_CHARS = 1400
     SEARCH_RESULT_COUNT = 3
     SEARCH_MAX_VARIANTS = 2

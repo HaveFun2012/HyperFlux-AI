@@ -1,5 +1,6 @@
-"""Slash commands that change or report engine state: /sys, /temp, /length, /read,
-/persona, /instructions, /export."""
+"""Slash commands that change or report engine state: /sys, /temp, /length, /read, /files,
+/folder, /persona, /instructions, /export. File commands only read: nothing here runs a
+command or changes a file."""
 
 import math
 import re
@@ -46,7 +47,11 @@ def handle_runtime_command(engine, user_input: str, quiet=False, token_callback=
         return export_chat(engine)
 
     if lowered == "/read" or lowered.startswith("/read "):
-        return read_workspace_file(engine, user_input, quiet, token_callback)
+        return read_named_file(engine, user_input, quiet, token_callback)
+    if lowered == "/files" or lowered.startswith("/files "):
+        return list_folder(engine, user_input[len("/files"):].strip().strip('"').strip("'"))
+    if lowered == "/folder" or lowered.startswith("/folder "):
+        return set_folder(engine, user_input[len("/folder"):])
     return None
 
 
@@ -136,6 +141,8 @@ def _set_model(engine, value):
         engine.model_id = value
     model = get_model(engine.model_id)
     lines = [f"Active model: **{model['name']}**. {model['purpose']}", ""]
+    if engine.model_id == "apex2":
+        lines[0] += " (Listening works in the desktop app; here Apex 2 answers like Apex 1.)"
     lines += [f"- `/model {key}`: {m['short']}. {m['purpose']}" for key, m in MODELS.items()]
     return "\n".join(lines)
 
@@ -183,39 +190,79 @@ def _set_max_length(engine, value):
     engine.max_length = max_length
     return f"Maximum output length set to {engine.max_length} tokens."
 
+_PATH_AND_TASK = re.compile(r'\s*(?:"([^"]+)"|\'([^\']+)\'|(\S+))(?:\s+(.*))?', re.DOTALL)
 
-def read_workspace_file(engine, user_input: str, quiet=False, token_callback=None):
-    """Handle `/read <path> [task]`: load a workspace file and ask the model about it."""
-    match = re.fullmatch(
-        r'/read\s+(?:"([^"]+)"|\'([^\']+)\'|(\S+))(?:\s+(.*))?',
-        user_input,
-        re.IGNORECASE | re.DOTALL,
-    )
-    if not match:
-        return "Usage: /read <workspace-relative-path> [what you want me to do]"
 
-    requested_path = Path(match.group(1) or match.group(2) or match.group(3))
-    workspace_root = Config.WORKSPACE_ROOT.resolve()
+def _resolve(engine, text):
+    """A path the user typed: absolute, ~, or relative to the terminal's folder."""
+    path = Path(str(text).strip()).expanduser()
+    if not path.is_absolute():
+        path = Path(engine.read_folder) / path
+    return path.resolve()
+
+
+def _looks_binary(sample):
+    return b"\x00" in sample
+
+
+def read_named_file(engine, user_input: str, quiet=False, token_callback=None):
+    """Handle `/read <path> [task]`: read a text file the user names and ask the model about it.
+    Only reads; it never changes, runs or deletes anything."""
+    match = _PATH_AND_TASK.fullmatch(user_input[len("/read"):])
+    if not user_input[len("/read"):].strip() or not match:
+        return 'Usage: /read <path> [what you want me to do]   e.g. /read "C:\\Projects\\app.py" Find the bug'
+    path = _resolve(engine, match.group(1) or match.group(2) or match.group(3))
+    if not path.exists():
+        return f"Not found: {path}"
+    if not path.is_file():
+        return f"That is a folder, not a file. Use /files \"{path}\" to see what is in it."
     try:
-        resolved_path = requested_path.resolve(strict=True) if requested_path.is_absolute() else (
-            workspace_root / requested_path
-        ).resolve(strict=True)
-        resolved_path.relative_to(workspace_root)
-    except (OSError, ValueError):
-        return "File not found or path is outside the workspace."
-    if not resolved_path.is_file():
-        return "The requested workspace path is not a file."
-
-    try:
-        with resolved_path.open("r", encoding="utf-8") as source:
-            file_content = source.read(Config.MAX_READ_FILE_CHARS + 1)
-    except (OSError, UnicodeError) as error:
-        return f"Could not read workspace file: {error}"
-
-    truncated = len(file_content) > Config.MAX_READ_FILE_CHARS
-    if truncated:
-        file_content = file_content[:Config.MAX_READ_FILE_CHARS]
-    relative_path = resolved_path.relative_to(workspace_root).as_posix()
+        with path.open("rb") as source:
+            raw = source.read(Config.MAX_READ_FILE_CHARS * 4 + 1)
+    except OSError as error:
+        return f"Could not read {path}: {error}"
+    if _looks_binary(raw[:8192]):
+        return f"{path.name} looks like a binary file (a program, picture or archive), so it can't be read as text."
+    file_content = raw.decode("utf-8-sig", errors="replace")
+    truncated = len(file_content) > Config.MAX_READ_FILE_CHARS or len(raw) > Config.MAX_READ_FILE_CHARS * 4
+    file_content = file_content[:Config.MAX_READ_FILE_CHARS]
     task = (match.group(4) or "").strip() or "Review and explain this file."
-    file_prompt = build_file_prompt(task, relative_path, file_content, truncated)
+    file_prompt = build_file_prompt(task, str(path), file_content, truncated)
     return engine.query_local_llm(file_prompt, quiet=quiet, token_callback=token_callback)
+
+
+def list_folder(engine, value):
+    """Handle `/files [folder]`: the names and sizes in a folder, folders first. Reading only."""
+    folder = _resolve(engine, value) if value.strip() else Path(engine.read_folder)
+    if not folder.is_dir():
+        return f"Not a folder: {folder}"
+    try:
+        entries = sorted(folder.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold()))
+    except OSError as error:
+        return f"Could not open {folder}: {error}"
+    lines = [f"**{folder}** ({len(entries)} item{'s' if len(entries) != 1 else ''})", ""]
+    for entry in entries[:Config.MAX_LISTED_ENTRIES]:
+        try:
+            if entry.is_dir():
+                lines.append(f"- {entry.name}/")
+            else:
+                size = entry.stat().st_size
+                shown = f"{size:,} bytes" if size < 1024 else f"{size / 1024:,.1f} KB" if size < 1024 ** 2 else f"{size / 1024 ** 2:,.1f} MB"
+                lines.append(f"- {entry.name} ({shown})")
+        except OSError:
+            lines.append(f"- {entry.name}")
+    if len(entries) > Config.MAX_LISTED_ENTRIES:
+        lines.append(f"- ...and {len(entries) - Config.MAX_LISTED_ENTRIES} more")
+    lines += ["", "Read one with `/read <name> [what you want]`."]
+    return "\n".join(lines)
+
+
+def set_folder(engine, value):
+    """Handle `/folder [path]`: the folder short paths are read from."""
+    if not value.strip():
+        return f"Reading short paths from: **{engine.read_folder}**\nChange it with `/folder <path>`."
+    folder = _resolve(engine, value.strip().strip('"').strip("'"))
+    if not folder.is_dir():
+        return f"Not a folder: {folder}"
+    engine.read_folder = folder
+    return f"Reading short paths from: **{folder}**"

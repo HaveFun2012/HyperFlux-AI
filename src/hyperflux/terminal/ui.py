@@ -43,7 +43,7 @@ class UI:
         details.append(" · KoboldCPP :5001", style="dim")
         console.print(details)
         console.print(Text("  Ctrl+Enter: new line · Enter: send", style="dim"))
-        console.print(Text("  /help · /model · /sys · /search · /read · /temp · /length · /exit", style="dim"))
+        console.print(Text("  /help · /model · /sys · /search · /read · /files · /folder · /exit", style="dim"))
         console.print()
 
     @staticmethod
