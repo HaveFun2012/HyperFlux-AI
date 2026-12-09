@@ -168,5 +168,61 @@ class ComposerTests(unittest.TestCase):
         self.assertEqual(keyboard.rows_for("x" * 21, 20), 2)
 
 
+
+
+class ResizeRedrawTests(unittest.TestCase):
+    def setUp(self):
+        self.saved = ui.UI.log, ui.UI.drawn_width
+        ui.UI.log = []
+
+    def tearDown(self):
+        ui.UI.log, ui.UI.drawn_width = self.saved
+
+    def test_redraw_reprints_the_chat_at_the_new_width(self):
+        narrow = Console(file=io.StringIO(), width=40, force_terminal=True, color_system=None, theme=ui.custom_theme)
+        with patch.object(ui, "console", narrow):
+            ui.UI.header("Gemma", None, "Cipher 1")
+            ui.UI.render_user_message("explain this")
+            ui.UI.render_assistant_response("word " * 30)
+            self.assertEqual(ui.UI.drawn_width, 40)
+        wide = Console(file=io.StringIO(), width=120, force_terminal=True, color_system=None, theme=ui.custom_theme)
+        with patch.object(ui, "console", wide):
+            ui.UI.redraw("Gemma", None, "Cipher 1")
+        output = wide.file.getvalue()
+        self.assertTrue(output.startswith("\x1b[3J"))
+        self.assertEqual(ui.UI.drawn_width, 120)
+        self.assertIn("explain this", output)
+        # laid out again: the 150-character answer now fits on two lines, not five
+        answer_lines = [line for line in output.splitlines() if "word" in line]
+        self.assertEqual(len(answer_lines), 2)
+
+    def test_a_drag_redraws_once_after_the_size_settles(self):
+        watch = keyboard.ResizeWatch()
+        self.assertFalse(watch.settled(80, 80, 0.0))
+        self.assertFalse(watch.settled(100, 80, 0.0))
+        self.assertFalse(watch.settled(120, 80, 0.1))   # still moving
+        self.assertFalse(watch.settled(120, 80, 0.3))
+        self.assertTrue(watch.settled(120, 80, 0.45))
+        self.assertFalse(watch.settled(120, 120, 0.6))  # drawn at the new width: nothing to do
+
+
+class PathWithSpacesTests(unittest.TestCase):
+    def test_unquoted_path_with_spaces_is_found(self):
+        import tempfile
+        from hyperflux.core.commands import split_path_argument
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "My Project" / "app 1.py"
+            target.parent.mkdir()
+            target.write_text("print(1)\n", encoding="utf-8")
+            engine = SimpleNamespace(read_folder=Path(folder))
+            self.assertEqual(split_path_argument(engine, f"{target} why does it fail"),
+                             (str(target), "why does it fail"))
+            self.assertEqual(split_path_argument(engine, "My Project/app 1.py"), ("My Project/app 1.py", ""))
+            self.assertEqual(split_path_argument(engine, '"My Project/app 1.py" check it'),
+                             ("My Project/app 1.py", "check it"))
+            self.assertEqual(split_path_argument(engine, "missing.py note"), ("missing.py", "note"))
+            self.assertIsNone(split_path_argument(engine, "   "))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -241,13 +241,33 @@ def load_text_file(path, limit=None):
     return text[:limit], truncated, ""
 
 
+def split_path_argument(engine, arguments):
+    """(path as typed, the rest) for "<path> [note]", or None when there is no path.
+
+    A path with spaces works without quotes: the longest run of leading words that names
+    something that exists is the path ("C:\\My Projects\\app.py explain it").
+    """
+    match = _PATH_AND_TASK.fullmatch(arguments)
+    if not arguments.strip() or not match:
+        return None
+    quoted = match.group(1) or match.group(2)
+    if quoted:
+        return quoted, (match.group(4) or "").strip()
+    words = arguments.split()
+    for count in range(len(words), 1, -1):
+        candidate = " ".join(words[:count])
+        if _resolve(engine, candidate).exists():
+            return candidate, " ".join(words[count:])
+    return match.group(3), (match.group(4) or "").strip()
+
+
 def _read_and_ask(engine, arguments, make_task, usage, quiet, token_callback):
     """Read the file named at the start of `arguments` and ask the model make_task(note) about it,
     where note is whatever the user wrote after the path. Only reads."""
-    match = _PATH_AND_TASK.fullmatch(arguments)
-    if not arguments.strip() or not match:
+    parsed = split_path_argument(engine, arguments)
+    if parsed is None:
         return usage
-    path = _resolve(engine, match.group(1) or match.group(2) or match.group(3))
+    path = _resolve(engine, parsed[0])
     file_content, truncated, problem = load_text_file(path)
     if problem == "not found":
         return f"Not found: {path}"
@@ -255,7 +275,7 @@ def _read_and_ask(engine, arguments, make_task, usage, quiet, token_callback):
         return f"That is a folder, not a file. Use /files \"{path}\" to see what is in it."
     if problem:
         return f"{path.name} is {problem}, so it can't be read as text." if problem.startswith("not a text") else f"Could not read {path}: {problem}"
-    task = make_task((match.group(4) or "").strip())
+    task = make_task(parsed[1])
     file_prompt = build_file_prompt(task, str(path), file_content, truncated)
     # The file stays in the chat memory, so follow-up questions can refer to it.
     return engine.query_local_llm(file_prompt, quiet=quiet, token_callback=token_callback)

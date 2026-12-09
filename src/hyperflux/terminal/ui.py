@@ -61,10 +61,38 @@ def _bulleted(bullet: Text, body: RenderableType) -> Table:
 class UI:
     turn_started = None  # set when a message is sent, for the live timer
     _footer = ""
+    # Everything the chat printed, as Rich renderables ("" = a blank line), so it can be printed
+    # again at a new width when the window changes size. Rich lays them out when printed.
+    log: list = []
+    drawn_width = None  # the console width the screen was last laid out for
+
+    @staticmethod
+    def show(*items):
+        """Print these and remember them for a redraw."""
+        for item in items:
+            console.print(item)
+        UI.log.append(items)
+
+    @staticmethod
+    def remember(*items):
+        """Remember something already on screen (an answer drawn live) for a redraw."""
+        UI.log.append(items)
+
+    @staticmethod
+    def redraw(model_name, folder=None, mode=None, server_ok=True):
+        """Clear the screen and its scrollback, then print the welcome box and the whole chat again
+        at the current width."""
+        console.file.write("\x1b[3J")  # scrollback too, or the old layout stays above
+        console.clear()
+        UI.header(model_name, folder, mode, server_ok)
+        for items in UI.log:
+            for item in items:
+                console.print(item)
 
     @staticmethod
     def header(model_name, folder=None, mode=None, server_ok=True):
         """The welcome box."""
+        UI.drawn_width = console.size.width
         lines = Text()
         lines.append("✻ ", style="brand")
         lines.append("Welcome to HyperFlux", style="bold white")
@@ -136,8 +164,7 @@ class UI:
     def render_user_message(text: str):
         message = Text(PROMPT, style="dim")
         message.append(text.replace("\n", "\n" + CONTINUATION), style="#CBD5E1")
-        console.print(message)
-        console.print()
+        UI.show(message, "")
 
     @staticmethod
     def render_action(name: str, target: str, result: str = "read only"):
@@ -145,13 +172,12 @@ class UI:
         line = Text()
         line.append(name, style="bold white")
         line.append(f"({target})" if target else "", style="white")
-        console.print(_bulleted(Text("●", style="success"), line))
-        console.print(Padding(_bulleted(Text("⎿", style="dim"), Text(result, style="dim")), (0, 0, 0, 2)))
-        console.print()
+        UI.show(_bulleted(Text("●", style="success"), line),
+                Padding(_bulleted(Text("⎿", style="dim"), Text(result, style="dim")), (0, 0, 0, 2)), "")
 
     @staticmethod
     def render_note(text: str):
-        console.print(Padding(_bulleted(Text("⎿", style="dim"), Text(text, style="note")), (0, 0, 0, 2)))
+        UI.show(Padding(_bulleted(Text("⎿", style="dim"), Text(text, style="note")), (0, 0, 0, 2)), "")
 
     @staticmethod
     def assistant_panel(text: str, status: str = "", thinking: str = ""):
@@ -179,18 +205,8 @@ class UI:
 
     @staticmethod
     def render_assistant_response(text: str):
-        console.print(UI.assistant_panel(text))
-        console.print()
-
-    @staticmethod
-    def restart(model_name: str, transcript, folder=None, mode=None):
-        """Redraw the screen without resetting the engine or transcript."""
-        console.clear()
-        UI.header(model_name, folder, mode)
-        for user_message, assistant_response in transcript:
-            UI.render_user_message(user_message)
-            UI.render_assistant_response(assistant_response)
+        UI.show(UI.assistant_panel(text), "")
 
     @staticmethod
     def render_error(text):
-        console.print(_bulleted(Text("●", style="error"), Text(text, style="error")))
+        UI.show(_bulleted(Text("●", style="error"), Text(text, style="error")), "")

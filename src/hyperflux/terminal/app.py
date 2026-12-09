@@ -17,8 +17,15 @@ from rich.text import Text
 
 from hyperflux.config import Config
 from hyperflux.core import kobold
-from hyperflux.core.commands import _resolve, build_mentions_prompt, find_mentions, load_text_file, mentioned_files
-from hyperflux.core.engine import HyperFluxEngine
+from hyperflux.core.commands import (
+    _resolve,
+    build_mentions_prompt,
+    find_mentions,
+    load_text_file,
+    mentioned_files,
+    split_path_argument,
+)
+from hyperflux.core.engine import HyperFluxEngine, _thought_label
 from hyperflux.core.models import get_model
 from hyperflux.search.bridge import search_bridge_is_running, start_search_bridge
 from hyperflux.terminal.catalog import help_text, matching_commands
@@ -212,12 +219,18 @@ def run_terminal():
     engine.on_auto_pick = lambda model_id, reason: UI.render_action("Auto", get_model(model_id)["short"], reason)
     transcript = []
     search_bridge = _start_bridge(engine)
-    _header(engine, kobold.fetch_model_name() is not None)
+    server_ok = kobold.fetch_model_name() is not None
+    _header(engine, server_ok)
+
+    def redraw():
+        """Clear the screen and reprint the whole chat at the window's current size."""
+        UI.redraw(engine.model_name, engine.read_folder, get_model(engine.model_id)["short"], server_ok)
 
     while True:
         try:
             user_input = read_user_input(footer_text(engine, console.size.width),
-                                         lambda typed: suggestions(engine, typed)).rstrip("\r\n")
+                                         lambda typed: suggestions(engine, typed),
+                                         on_resize=redraw).rstrip("\r\n")
         except (KeyboardInterrupt, EOFError):
             console.print("\n[dim]Session ended.[/dim]\n")
             break
@@ -228,28 +241,33 @@ def run_terminal():
             console.print("[dim]Session ended.[/dim]\n")
             break
         if command == "/restart-ui":
-            UI.restart(engine.model_name, transcript, engine.read_folder, get_model(engine.model_id)["short"])
+            redraw()
             continue
         if command == "/clear":
             engine.chat_history = []
             engine.last_reasoning = ""
             engine.last_context_tokens = None
             transcript = []
+            UI.log.clear()
             console.clear()
-            _header(engine, kobold.fetch_model_name() is not None)
+            server_ok = kobold.fetch_model_name() is not None
+            _header(engine, server_ok)
             continue
         if command in {"/help", "?"}:
             UI.render_user_message(user_input)
-            console.print(HELP_TEXT)
-            console.print()
+            UI.show(HELP_TEXT, "")
             continue
 
         UI.render_user_message(user_input)
         action = describe_action(user_input)
         if action and action[0] == "Read":
-            entry = {"path": _resolve(engine, action[1])}
+            target = action[1]
+            arguments = user_input.strip().split(None, 1)
+            if user_input.strip().startswith("/") and len(arguments) == 2:
+                target = (split_path_argument(engine, arguments[1]) or (target,))[0]
+            entry = {"path": _resolve(engine, target)}
             entry["content"], entry["truncated"], entry["problem"] = load_text_file(entry["path"])
-            UI.render_action("Read", action[1], _read_summary(entry))
+            UI.render_action("Read", target, _read_summary(entry))
         elif action:
             UI.render_action(*action)
         UI.turn_started = time.monotonic()
@@ -264,23 +282,21 @@ def run_terminal():
         except KeyboardInterrupt:
             _stop_generation()
             UI.render_note("Stopped. Nothing was run or changed.")
-            console.print()
             continue
         text = str(response)
         if text.startswith("[error]Pipeline Error") and "onnection" in text:
             UI.render_error(_UNREACHABLE)
-            console.print()
             continue
         if not engine.response_rendered_live:
             UI.render_assistant_response(response)
         else:
+            # Already on screen; keep it (with any sources list) for a redraw at a new width.
             console.print()
+            UI.remember(UI.assistant_panel(text, _thought_label(engine.last_thought_seconds)), "")
         if stopped:
             UI.render_note("Stopped by Esc. The answer above is as far as it got; nothing was run or changed.")
-            console.print()
         if SUGGESTED_COMMAND.search(text):
             UI.render_note("Not run: HyperFlux only suggests commands. Read each one before you run it yourself.")
-            console.print()
         transcript.append((user_input, response))
 
     if search_bridge is not None:

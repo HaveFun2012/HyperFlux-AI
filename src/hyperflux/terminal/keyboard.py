@@ -9,10 +9,13 @@ echoes; anything that changes the shape of the box redraws it from its top.
 import ctypes
 import os
 import sys
+import time
 from ctypes import wintypes
 
 from hyperflux.terminal.ui import CONTINUATION, PROMPT, UI, console
 
+POLL_MS = 100  # how often the window size is checked while waiting for a key
+WAIT_TIMEOUT = 0x102
 VK_RETURN, VK_BACK, VK_TAB, VK_ESCAPE, VK_UP, VK_DOWN = 0x0D, 0x08, 0x09, 0x1B, 0x26, 0x28
 PICKED = "\x1b[38;2;103;232;249m"
 OTHER = "\x1b[38;2;148;163;184m"
@@ -168,7 +171,32 @@ class Composer:
         return text
 
 
-def read_user_input(footer="", suggest=None):
+class ResizeWatch:
+    """Says when the window has a new width that has stopped changing for SETTLE seconds, so a drag
+    that goes through many sizes redraws once, at the end."""
+
+    SETTLE = 0.3
+
+    def __init__(self):
+        self.width = None
+        self.since = 0.0
+
+    def settled(self, width, drawn_width, now):
+        if drawn_width is None or width == drawn_width:
+            self.width = None
+            return False
+        if width != self.width:
+            self.width, self.since = width, now
+            return False
+        if now - self.since < self.SETTLE:
+            return False
+        self.width = None
+        return True
+
+
+def read_user_input(footer="", suggest=None, on_resize=None):
+    """The typed message. on_resize() reprints the chat; it is called when the window's width changes
+    (checked a few times a second while waiting for keys), and what was typed is put back after."""
     if os.name != "nt" or not sys.stdin.isatty():
         return _read_simple_line(footer)
 
@@ -212,9 +240,26 @@ def read_user_input(footer="", suggest=None):
     if not get_console_mode(input_handle, ctypes.byref(console_mode)):
         return _read_simple_line(footer)
 
+    wait_for_input = kernel32.WaitForSingleObject
+    wait_for_input.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    wait_for_input.restype = wintypes.DWORD
+
+    if on_resize is not None and UI.drawn_width not in (None, console.size.width):
+        on_resize()  # the window changed size while the last answer was being written
     box = Composer(footer, suggest, HISTORY)
     box.open()
+    resize = ResizeWatch()
     while True:
+        if on_resize is not None:
+            if resize.settled(console.size.width, UI.drawn_width, time.monotonic()):
+                typed, history_index = box.text(), box.history_index
+                on_resize()
+                box.open()
+                box.history_index = history_index
+                if typed:
+                    box.set_text(typed)
+            if wait_for_input(input_handle, POLL_MS) == WAIT_TIMEOUT:
+                continue
         record = InputRecord()
         events_read = wintypes.DWORD()
         if not read_console_input(
