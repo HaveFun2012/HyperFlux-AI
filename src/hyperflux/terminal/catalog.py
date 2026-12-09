@@ -2,18 +2,23 @@
 
 from hyperflux.config import Config
 
-GROUPS = ("Files", "Chat", "Model", "Session")
+GROUPS = ("Code", "Files", "Chat", "Model", "Session")
 
 # (command, arguments, what it does, group)
 COMMANDS = (
+    ("/review", "<file> [note]", "Find bugs, edge cases and security problems, with fixes", "Code"),
+    ("/explain", "<file> [note]", "Explain what a file does and how it works", "Code"),
+    ("/fix", "<file> [problem]", "Find the likely bug and show the corrected code", "Code"),
+    ("/tests", "<file> [note]", "Write unit tests for a file, and the command to run them", "Code"),
     ("/read", "<path> [question]", "Read a text file you name and ask about it", "Files"),
     ("/files", "[folder]", "List what is in a folder", "Files"),
     ("/folder", "[path]", "Set the folder that short paths and @files start from", "Files"),
     ("/search", "<question>", "Search the web and answer from the results", "Chat"),
     ("/thinking", "", "Show the thinking behind the last answer", "Chat"),
     ("/export", "", "Save this chat as Markdown in Documents\\HyperFlux exports", "Chat"),
-    ("/model", "flash|apex|apex2|horizon", "Switch mode: Flash 1, Apex 1, Apex 2, Horizon 1", "Model"),
-    ("/think", "on|off", "Turn thinking on or off (Apex 1 and Apex 2)", "Model"),
+    ("/model", "cipher|flash|apex2|horizon", "Switch mode: Cipher 1 (coding, default), Flash 1, Apex 2, Horizon 1; "
+     "/model lists old ones too", "Model"),
+    ("/think", "on|off", "Turn thinking on or off (Cipher 1 and Apex 2)", "Model"),
     ("/persona", "default|tutor|coder|concise|friendly", "Change HyperFlux's style", "Model"),
     ("/temp", "<0-2>", "Set the temperature", "Model"),
     ("/length", f"<1-{Config.MAX_MAX_LENGTH}>", "Set the longest answer, in tokens", "Model"),

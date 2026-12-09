@@ -53,7 +53,8 @@ class SuggestionTests(unittest.TestCase):
 
     def test_slash_shows_matching_commands_and_tab_adds_a_space(self):
         found = suggestions(self.engine, "/fi")
-        self.assertEqual([completed for _label, completed in found], ["/files "])
+        self.assertEqual([completed for _label, completed in found], ["/fix ", "/files "])
+        self.assertEqual([completed for _label, completed in suggestions(self.engine, "/fil")], ["/files "])
         self.assertEqual(len(suggestions(self.engine, "/")), len(COMMANDS))
         self.assertEqual(suggestions(self.engine, "/clear")[0][1], "/clear")  # no arguments: no space
         self.assertEqual(suggestions(self.engine, "hello /fi"), [])

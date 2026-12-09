@@ -32,12 +32,12 @@ SUGGESTED_COMMAND = re.compile(r"```(?:powershell|pwsh|ps1|ps|cmd|bat|batch|bash
 
 # What a command looks at, shown as an action line before the answer: name, what it reads.
 _ACTIONS = (
-    (re.compile(r"^/read\s+(?:\"([^\"]+)\"|'([^']+)'|(\S+))", re.IGNORECASE), "Read"),
+    (re.compile(r"^/(?:read|review|explain|fix|tests)\s+(?:\"([^\"]+)\"|'([^']+)'|(\S+))", re.IGNORECASE), "Read"),
     (re.compile(r"^/files(?:\s+(.+))?$", re.IGNORECASE), "List"),
     (re.compile(r"^/search\s+(.+)$", re.IGNORECASE), "Web search"),
 )
 # After a quote, a name may contain spaces; without one, it ends at the first space.
-_PATH_ARGUMENT = re.compile(r'^(/(?:read|files|folder)\s+)("?)((?(2)[^"]*|[^"\s]*))$', re.IGNORECASE)
+_PATH_ARGUMENT = re.compile(r'^(/(?:read|review|explain|fix|tests|files|folder)\s+)("?)((?(2)[^"]*|[^"\s]*))$', re.IGNORECASE)
 _AT_WORD = re.compile(r'(^|\s)@("?)((?(2)[^"]*|[^"\s]*))$')
 _UNREACHABLE = "Can't reach the model server on localhost:5001. Open the HyperFlux desktop app so your model is running, then try again."
 
@@ -76,7 +76,7 @@ def footer_text(engine, width=None):
 
 
 def suggestions(engine, text):
-    """What Tab would complete: "/" commands, then file names after @, /read, /files or /folder."""
+    """What Tab would complete: "/" commands, then file names after @, /read, the code commands, /files or /folder."""
     if "\n" in text:
         return []
     commands = matching_commands(text)

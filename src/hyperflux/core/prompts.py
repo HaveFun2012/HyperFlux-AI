@@ -212,7 +212,9 @@ def build_system_instruction(capabilities, model_id=DEFAULT_MODEL, persona=DEFAU
     custom = custom_instructions_block(custom_instructions)
     today = datetime.now().astimezone().strftime("%A, %B %d, %Y")
     return f"""
-You are HyperFlux, a local assistant app. You are running in its terminal app. Today is {today}.
+You are HyperFlux, a local assistant app. You are running in its terminal app, which is made for
+coding: the user reads their code files into the chat (with @file, /read, /review, /explain, /fix
+or /tests) and asks about them. Today is {today}.
 {model_lineup()} The active model is {model["name"]}.
 
 You are the HyperFlux assistant application, not the underlying language model.

@@ -232,6 +232,11 @@ body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--t1);back
 .model-opt-name{font:600 13px var(--font)}
 .model-opt-desc{font:500 11.5px var(--font);color:var(--t3)}
 .model-menu-note{padding:8px 12px 4px;font-size:11px;color:var(--t3);border-top:1px solid var(--gb);margin-top:4px}
+.model-old-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:4px;padding:8px 12px;border:0;border-top:1px solid var(--gb);border-radius:0;background:none;color:var(--t3);font:700 11px var(--font);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.model-old-toggle:hover{color:var(--t1)}
+.model-old-toggle:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.model-old-toggle i{font-size:10px;transition:transform .15s}
+.model-old-toggle[aria-expanded="true"] i{transform:rotate(90deg)}
 .model-menu-head{padding:10px 12px 4px;margin-top:6px;border-top:1px solid var(--gb);font:700 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
 .model-menu-head + #localModelList .model-opt:first-child{margin-top:2px}
 #localModelSection .model-menu-note{border-top:0;margin-top:0;padding-top:4px}
@@ -788,10 +793,14 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
 
 <div class="model-menu" id="modelMenu" role="menu" aria-label="Choose a model" hidden>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="flash" onclick="HF.setModel('flash')"><span class="model-opt-name">HyperFlux Flash 1</span><span class="model-opt-desc">Fastest. Quick answers, no thinking.</span></button>
-  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex" onclick="HF.setModel('apex')"><span class="model-opt-name">HyperFlux Apex 1</span><span class="model-opt-desc">Standard. Best for most tasks.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex2" onclick="HF.setModel('apex2')"><span class="model-opt-name">HyperFlux Apex 2</span><span class="model-opt-desc">Listens and watches: audio, and videos with their sound.</span></button>
+  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="cipher" onclick="HF.setModel('cipher')"><span class="model-opt-name">HyperFlux Cipher 1</span><span class="model-opt-desc">Coding. Writes, explains, reviews and debugs code.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="horizon" onclick="HF.setModel('horizon')"><span class="model-opt-name">HyperFlux Horizon 1</span><span class="model-opt-desc">Deep thinking for complex problems.</span></button>
-  <div class="model-menu-note">All four run on your local model; they differ in speed and thinking, and Apex 2 can also listen.</div>
+  <button class="model-old-toggle" id="oldModelsToggle" type="button" aria-expanded="false" aria-controls="oldModels" onclick="HF.toggleOldModels()"><span>Old models</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+  <div id="oldModels" role="group" aria-label="Old models" hidden>
+    <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex" onclick="HF.setModel('apex')"><span class="model-opt-name">HyperFlux Apex 1</span><span class="model-opt-desc">Replaced by Apex 2, which answers the same and can also listen.</span></button>
+  </div>
+  <div class="model-menu-note">All run on your local model; they differ in speed and thinking. Apex 2 can also listen, and Cipher 1 is made for code.</div>
   <div id="localModelSection" hidden>
     <div class="model-menu-head">Local model</div>
     <div id="localModelList" role="group" aria-label="Local model"></div>
@@ -1126,7 +1135,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 var sessions = JSON.parse(localStorage.getItem('hfx_sessions') || '[]');
 var currentSessionId = null;
-// ---- HyperFlux models: Flash 1 / Apex 1 / Horizon 1 ----------------------------
+// ---- HyperFlux models: Flash 1 / Apex 1 / Apex 2 / Cipher 1 / Horizon 1 ----------------------------
 // Mirrors hyperflux/core/models.py (keep in step). All three run on the same local
 // model; they differ in thinking, answer length and instructions.
 var MODEL_TIERS = {
@@ -1192,6 +1201,27 @@ var APEX2_MEDIA_STYLE = [
   "Never invent words that were not said or things that were not shown. If only part of a recording was included, say that your answer covers only that part.",
   "Without a recording or a video, work exactly like Apex 1."
 ];
+// Cipher 1: the coding model (the terminal's default). Mirrors models.py.
+var CIPHER_STYLE = [
+  "You are Cipher 1, the HyperFlux model for coding: writing, reading, explaining, reviewing and debugging code.",
+  "Lead with the code or the fix. Give complete, runnable code in fenced code blocks with the language named (for example ```python). When you change existing code, show the whole changed function or block, never a fragment with \"...\", and say in one line what changed and why.",
+  "For a bug or an error message, name the cause first (the exact line or call when you can see it), then the fix. If you need code or an error message the user did not include, ask for it in one short question instead of guessing.",
+  "Keep explanations short and practical: what the code does, the one or two decisions that matter, and how to run or test it. Skip theory the user did not ask for.",
+  "Point out real bugs, edge cases, security problems (injection, secrets in code, unchecked input) and performance traps you notice, even when not asked, one line each.",
+  "Follow the user's language, framework, version and code style. Prefer the standard library and simple designs; add a dependency only when it clearly helps, and name it.",
+  "Never invent functions, libraries, options or APIs. If you are not sure something exists in the user's version, say so.",
+  "When the user should run something (install, test, build), put the command in its own code block and say what it does. Warn clearly before anything that deletes, overwrites or changes system settings."
+];
+var CIPHER_EXAMPLES = [
+  [
+    "why does this print 5 five times? for (var i = 0; i < 5; i++) setTimeout(() => console.log(i))",
+    "`var` makes one `i` shared by the whole loop, and the timeouts run after the loop has finished, when `i` is 5. Use `let`, which gives each pass its own `i`:\n\n```javascript\nfor (let i = 0; i < 5; i++) setTimeout(() => console.log(i));\n```\n\nThis prints 0 to 4."
+  ],
+  [
+    "python: read a csv and add up the price column",
+    "```python\nimport csv\n\nwith open(\"data.csv\", newline=\"\", encoding=\"utf-8\") as f:\n    total = sum(float(row[\"price\"]) for row in csv.DictReader(f))\n\nprint(total)\n```\n\n`DictReader` takes the column names from the first row. A blank price raises `ValueError`; add `if row[\"price\"]` at the end of the generator to skip those rows."
+  ]
+];
 MODEL_TIERS = (function(tiers) {
   var apex2 = {
     "name": "HyperFlux Apex 2",
@@ -1202,9 +1232,20 @@ MODEL_TIERS = (function(tiers) {
     "style": APEX2_MEDIA_STYLE.concat(tiers.apex.style.slice(1)),
     "examples": tiers.apex.examples
   };
-  return {flash: tiers.flash, apex: tiers.apex, apex2: apex2, horizon: tiers.horizon};
+  var cipher = {
+    "name": "HyperFlux Cipher 1",
+    "short": "Cipher 1",
+    "purpose": "Coding. Writes, explains, reviews and debugs code.",
+    "thinking": "toggle",
+    "max_length": null,
+    "style": CIPHER_STYLE,
+    "examples": CIPHER_EXAMPLES
+  };
+  return {flash: tiers.flash, apex: tiers.apex, apex2: apex2, cipher: cipher, horizon: tiers.horizon};
 })(MODEL_TIERS);
-var MODEL_ORDER = ['flash', 'apex', 'apex2', 'horizon'];
+var MODEL_ORDER = ['flash', 'apex', 'apex2', 'cipher', 'horizon'];
+// Models a newer one replaced: listed under "Old models" in the menu. Mirrors replaced_by in models.py.
+var OLD_MODELS = ['apex'];
 var MODEL_COMMON_STYLE = [
   "Never open with praise of the question or filler (\"Great question\", \"Certainly!\", \"Sure, here is\") and never restate the question. Never end with a recap of what you just said, a sign-off, \"I hope this helps\", or an offer of more help.",
   "Accuracy comes before brevity: never drop a step, number, condition or caveat that the answer depends on. Be honest about uncertainty: say \"I'm not sure\" when that is true, and if the answer depends on details, say what it depends on. Otherwise stay confident; do not pile on disclaimers. If the question touches a common misconception, correct it in one sentence.",
@@ -1251,7 +1292,7 @@ var PERSONAS = {
   }
 };
 var MAX_CUSTOM_INSTRUCTIONS = 1500;
-var MODEL_LINEUP = "HyperFlux offers four models: Flash 1 (fastest, never thinks), Apex 1 (the standard model for most tasks), Apex 2 (Apex 1 that can also listen to audio and to the sound of videos), Horizon 1 (always thinks deeply, for complex problems). All four run on the same locally loaded model through KoboldCpp; they differ in how much they think, how long they answer and their instructions, not in underlying intelligence.";
+var MODEL_LINEUP = "HyperFlux offers five models: Flash 1 (fastest, never thinks), Apex 1 (the standard model for most tasks), Apex 2 (Apex 1 that can also listen to audio and to the sound of videos), Cipher 1 (for coding: writing, explaining, reviewing and debugging code), Horizon 1 (always thinks deeply, for complex problems). All five run on the same locally loaded model through KoboldCpp; they differ in how much they think, how long they answer and their instructions, not in underlying intelligence.";
 var THINKING_GUIDANCE = "Think before you answer, and scale the depth of your thinking to the problem. A simple question needs only a quick check. For complex, multi-step, ambiguous, or high-stakes questions, think it through fully: restate the real goal, consider other readings of the question, work step by step, check every calculation and edge case, question your first idea, and verify the conclusion before answering. For riddles, trick questions and real-world scenarios, picture the situation as it would really happen and check whether any word has a second meaning before you trust the obvious answer. Do not cut your thinking short to save space.\nThe user sees your thinking collapsed above the answer, so the answer must stand on its own: lead with the result, then explain the key steps clearly. Do not repeat your whole thinking in the answer.";
 var DEEP_THINKING_GUIDANCE = "Think deeply and systematically before answering; this model exists for problems that need it. Restate the real goal, list what is known and what is not, consider more than one approach, work through each step carefully, check every calculation and edge case, look for mistakes in your own reasoning, and verify the conclusion before you answer. Simulate physical situations step by step with realistic weights, sizes, strengths and materials. Read every word literally and test it for a second meaning (a name, a pun, a distractor number), and check whether the premise itself is possible. Take as long as the problem needs.\nThe user sees your thinking collapsed above the answer, so the answer must stand on its own and must not repeat your whole thinking.";
 // Riddles, trick questions and "what happens if..." scenarios get an extra reality
@@ -1438,8 +1479,18 @@ function refreshModelButtons() {
   document.querySelectorAll('.model-opt[data-model]').forEach(function(option) {
     option.setAttribute('aria-checked', option.dataset.model === activeModelId ? 'true' : 'false');
   });
+  // "Old models" starts folded, unless the model in use is one of them.
+  setOldModelsOpen(OLD_MODELS.indexOf(activeModelId) >= 0);
   var logo = document.getElementById('logoModel');
   if (logo) logo.textContent = activeModel().name.replace('HyperFlux ', '');
+}
+
+function setOldModelsOpen(open) {
+  var list = document.getElementById('oldModels');
+  var toggle = document.getElementById('oldModelsToggle');
+  if (!list || !toggle) return;
+  list.hidden = !open;
+  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
 function closeModelMenu() {
@@ -1502,13 +1553,16 @@ var currentReleaseIndex = 0;
 var releaseNotes = [
   {
     title: 'New in HyperFlux 1.3.0',
-    badge: 'Apex 2 \u00b7 Listening',
-    footer: 'HYPERFLUX 1.3.0 \u00b7 APEX 2',
+    badge: 'Apex 2 \u00b7 Cipher 1',
+    footer: 'HYPERFLUX 1.3.0 \u00b7 APEX 2 AND CIPHER 1',
     features: [
       'New model: Apex 2 listens. Attach a recording (MP3, M4A, WAV, WMA or FLAC) and ask about it.',
       'In Apex 2, videos come with their sound: it watches the frames and hears what is said.',
       'It uses Gemma 4\u2019s own audio reader, in the same file as image input, so there is nothing new to download.',
-      'Recordings are cut to their first 2 minutes, and their sound isn\u2019t kept after HyperFlux closes.'
+      'Recordings are cut to their first 2 minutes, and their sound isn\u2019t kept after HyperFlux closes.',
+      'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
+      'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
+      'The terminal app is now a code helper: it starts in Cipher 1 and adds /review, /explain, /fix and /tests for a file you name. It still only reads.'
     ]
   },
   {
@@ -2532,7 +2586,7 @@ function appGuide() {
     'Right now: ' + (desktop ? 'desktop app' : 'opened in a web browser, so desktop-only features (videos, OCR, image helper, speed settings, model switching, updates) are unavailable') +
       (serverModelName ? ', model file ' + String(serverModelName).replace(/^koboldcpp\//, '') : '') + '. ' + seeing,
     '- Runs a local model on this PC; chats are saved on this PC. Web search goes online when a question needs current facts, or with /search.',
-    '- Modes: Flash 1 (fast, never thinks), Apex 1 (default, Think button), Apex 2 (Apex 1 that can also listen: audio recordings and the sound of videos, with Gemma 4\u2019s own audio reader; Think button), Horizon 1 (always thinks). Pick them beside the message box.',
+    '- Modes: Flash 1 (fast, never thinks), Apex 1 (default, Think button), Apex 2 (Apex 1 that can also listen: audio recordings and the sound of videos, with Gemma 4\u2019s own audio reader; Think button), Cipher 1 (for coding: writing, explaining, reviewing and debugging code; Think button; also the terminal app\u2019s default), Horizon 1 (always thinks). Pick them beside the message box.',
     desktop ? '- Listening (Apex 2 only): ' + (audioReady ? 'available with the loaded model.' : 'not available right now; it needs a Gemma 4 model with image input turned on.') +
       ' Attach MP3, M4A, WAV, WMA or FLAC; only the first 2 minutes are used. In Apex 2 a video\u2019s sound is heard too. The sound is not kept after HyperFlux closes.' : '',
     '- Paperclip: pictures (with a crop tool), text or code files (first 3,000 characters only; no PDF or Word reading)' +
@@ -4958,6 +5012,18 @@ var HF = (function(){
       if (current) current.focus();
       // Refresh the local model list (a model may have been downloaded since).
       loadLocalModels().then(function() { if (!menu.hidden) place(); });
+    },
+    toggleOldModels: function(){
+      var menu = $('modelMenu');
+      var before = menu.getBoundingClientRect();
+      var button = document.querySelector('.model-btn[aria-expanded="true"]');
+      var above = button && before.top < button.getBoundingClientRect().top;
+      setOldModelsOpen($('oldModels').hidden);
+      // A menu above the button keeps its bottom edge, so it grows upwards and stays clear of the
+      // button; one below grows down unless that would leave the window.
+      if (above || menu.getBoundingClientRect().bottom > window.innerHeight - 8) {
+        menu.style.top = Math.max(8, before.bottom - menu.offsetHeight) + 'px';
+      }
     },
     setModel: function(modelId){
       if (!MODEL_TIERS[modelId]) return;

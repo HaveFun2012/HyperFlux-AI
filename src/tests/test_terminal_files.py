@@ -72,7 +72,8 @@ class TerminalFileTests(unittest.TestCase):
     def test_file_commands_never_start_a_program_or_change_a_file(self):
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         with patch("subprocess.run") as run, patch("subprocess.Popen") as popen, patch("os.system") as system:
-            for command in ("/files", "/read notes.txt", "/read tool.exe", "/folder sub", "/files .."):
+            for command in ("/files", "/read notes.txt", "/read tool.exe", "/fix notes.txt", "/tests notes.txt",
+                            "/folder sub", "/files .."):
                 self.run_command(command)
         run.assert_not_called()
         popen.assert_not_called()
@@ -116,6 +117,25 @@ class TerminalFileTests(unittest.TestCase):
     def test_apex2_says_listening_is_desktop_only(self):
         self.assertIn("desktop app", self.run_command("/model apex2"))
         self.assertEqual(self.engine.model_id, "apex2")
+        self.assertIn("For code, `/model cipher`", self.run_command("/model"))
+        self.assertIn("Cipher 1", self.run_command("/model cipher"))
+        self.assertNotIn("is made for it", self.run_command("/model"))
+
+    def test_code_commands_read_the_file_and_ask_a_set_question(self):
+        from hyperflux.core.commands import CODE_TASKS
+        for name in CODE_TASKS:
+            self.assertEqual(self.run_command(f"/{name} sub/app.py"), "answer")
+            self.assertIn("print('hi')", self.engine.prompts[-1])
+            self.assertIn(CODE_TASKS[name], self.engine.prompts[-1])
+        self.run_command('/fix "sub/app.py" it prints the wrong word')
+        self.assertIn("The problem the user sees: it prints the wrong word", self.engine.prompts[-1])
+        self.run_command("/review notes.txt focus on naming")
+        self.assertIn("The user adds: focus on naming", self.engine.prompts[-1])
+        count = len(self.engine.prompts)
+        self.assertIn("Usage: /tests", self.run_command("/tests"))
+        self.assertIn("not a text file", self.run_command("/review tool.exe"))
+        self.assertIn("Not found", self.run_command("/explain nothing.py"))
+        self.assertEqual(len(self.engine.prompts), count)  # none of those reached the model
 
 
 if __name__ == "__main__":

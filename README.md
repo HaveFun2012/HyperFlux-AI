@@ -4,14 +4,20 @@ HyperFlux AI is a local Windows assistant built around a GGUF model served by Ko
 
 ## Features
 
-**Models.** Four HyperFlux models run on the same local model and differ in speed, thinking and answer length; Apex 2 can also listen:
+**Models.** The HyperFlux models run on the same local model and differ in speed, thinking and answer length; Apex 2 can also listen, and Cipher 1 is made for code:
 
 | Model | Thinking | Best for |
 | :--- | :--- | :--- |
 | Flash 1 | Never | Quick everyday questions |
-| Apex 1 (default) | **Think** button, off by default | Most tasks |
-| Apex 2 | **Think** button, off by default | Apex 1 that can also listen: audio recordings and the sound of videos (desktop app) |
+| Apex 2 | **Think** button, off by default | Most tasks; it can also listen to audio recordings and the sound of videos (desktop app) |
+| Cipher 1 (terminal default) | **Think** button, off by default | Code: leads with working code, names the cause of a bug, points out edge cases and security problems |
 | Horizon 1 | Always, in depth | Hard maths, code, analysis and planning |
+
+**Old models.** A model that a newer one replaced still works, but is listed apart: under **Old models** at the bottom of the desktop model menu (folded unless you're using one), and at the end of `/model` in the terminal.
+
+| Old model | Replaced by | Notes |
+| :--- | :--- | :--- |
+| Apex 1 (still the desktop default) | Apex 2 | Apex 2 answers the same way and can also listen |
 
 Riddles and real-world "what happens if" questions think automatically even with **Think** off.
 
@@ -41,7 +47,7 @@ Riddles and real-world "what happens if" questions think automatically even with
 - **Model picker:** switch between the GGUF models on this PC without restarting. The recommended Unsloth dynamic Gemma 4 E4B is recognised and runs at temperature 0.5 (Settings shows it, and moving the slider overrides it).
 - **Updates:** the installed app checks GitHub at startup and every 6 hours. When a new release is out, a popup shows its patch notes and the files that changed since your version, and asks before installing. **Later** keeps an **Update available** card in the sidebar, even after a restart, until you update or skip that version. Every installer is checked against its SHA-256 before it runs.
 
-**In the terminal app** (`src\scripts\Run_HyperFlux_Terminal.bat`): the same models and answer style, plus a safe helper for files, in a layout like modern coding CLIs: a welcome box (it says when the model server isn't running), a framed input with a status line (mode, thinking, memory used, speed, folder), a `/` menu of commands, `@file` mentions that read a file into your message (`explain @notes.txt`), Tab to complete commands and file names, Up/Down for earlier messages, Esc to stop an answer or clear what you typed, "● Read(file) ⎿ 62 lines" lines that show what it looked at, grouped `/help`, and `/clear` to start over. `/read <path> [question]` reads any text file you name (a full path, or one relative to the folder set with `/folder`; up to 12,000 characters), and `/files [folder]` lists a folder. It **only reads**: it never runs commands or creates, changes or deletes files. When a command would help, it suggests a Windows command for you to check and run, explains what it does, and warns before anything that deletes or changes system settings; answers with commands end with a reminder that HyperFlux didn't run them. Also `/model`, `/think`, `/thinking`, `/persona`, `/instructions <text>|clear` and `/export`. Apex 2 listens only in the desktop app. The terminal needs the model server running: open the desktop app, or run `src\scripts\Start_HyperFlux_Server.bat`.
+**In the terminal app** (`src\scripts\Run_HyperFlux_Terminal.bat`): a code helper. It starts in **Cipher 1** (the other models are a `/model` away), and `/review`, `/explain`, `/fix` and `/tests <file> [note]` read a file and ask a set question: a review with fixes, an explanation, the likely bug with corrected code, or unit tests with the command to run them. All in a layout like modern coding CLIs: a welcome box (it says when the model server isn't running), a framed input with a status line (mode, thinking, memory used, speed, folder), a `/` menu of commands, `@file` mentions that read a file into your message (`explain @notes.txt`), Tab to complete commands and file names, Up/Down for earlier messages, Esc to stop an answer or clear what you typed, "● Read(file) ⎿ 62 lines" lines that show what it looked at, grouped `/help`, and `/clear` to start over. `/read <path> [question]` reads any text file you name (a full path, or one relative to the folder set with `/folder`; up to 12,000 characters), and `/files [folder]` lists a folder. It **only reads**: it never runs commands or creates, changes or deletes files. When a command would help, it suggests a Windows command for you to check and run, explains what it does, and warns before anything that deletes or changes system settings; answers with commands end with a reminder that HyperFlux didn't run them. Also `/model`, `/think`, `/thinking`, `/persona`, `/instructions <text>|clear` and `/export`. Apex 2 listens only in the desktop app. The terminal needs the model server running: open the desktop app, or run `src\scripts\Start_HyperFlux_Server.bat`.
 
 ## Project layout
 

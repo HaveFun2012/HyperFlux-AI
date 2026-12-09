@@ -68,8 +68,9 @@ class UI:
         lines = Text()
         lines.append("✻ ", style="brand")
         lines.append("Welcome to HyperFlux", style="bold white")
-        lines.append(" · terminal\n\n", style="dim")
-        lines.append("  Ask anything · @file to read a file · / for commands · ? for help\n\n", style="dim")
+        lines.append(" · code terminal\n\n", style="dim")
+        lines.append("  Ask about code · @file to read a file · /review /explain /fix /tests · ? for help\n\n",
+                     style="dim")
         if folder is not None:
             lines.append("  folder  ", style="dim")
             lines.append(f"{folder}\n", style="white")

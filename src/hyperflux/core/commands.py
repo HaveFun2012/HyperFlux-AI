@@ -1,5 +1,5 @@
-"""Slash commands that change or report engine state: /sys, /temp, /length, /read, /files,
-/folder, /persona, /instructions, /export. File commands only read: nothing here runs a
+"""Slash commands that change or report engine state: /sys, /temp, /length, /read, /review,
+/explain, /fix, /tests, /files, /folder, /persona, /instructions, /export. File commands only read: nothing here runs a
 command or changes a file."""
 
 import math
@@ -9,7 +9,8 @@ from pathlib import Path
 
 from hyperflux import paths
 from hyperflux.config import Config
-from hyperflux.core.models import MAX_CUSTOM_INSTRUCTIONS, MODELS, PERSONAS, get_model
+from hyperflux.core.models import (MAX_CUSTOM_INSTRUCTIONS, MODELS, PERSONAS, current_models, get_model,
+                                   old_models)
 from hyperflux.core.prompts import build_file_prompt
 
 
@@ -48,6 +49,11 @@ def handle_runtime_command(engine, user_input: str, quiet=False, token_callback=
 
     if lowered == "/read" or lowered.startswith("/read "):
         return read_named_file(engine, user_input, quiet, token_callback)
+    code_match = re.fullmatch(r"/(review|explain|fix|tests)(?:\s+(.*))?", user_input.strip(),
+                              re.IGNORECASE | re.DOTALL)
+    if code_match:
+        return code_task(engine, code_match.group(1).casefold(), code_match.group(2) or "",
+                         quiet, token_callback)
     if lowered == "/files" or lowered.startswith("/files "):
         return list_folder(engine, user_input[len("/files"):].strip().strip('"').strip("'"))
     if lowered == "/folder" or lowered.startswith("/folder "):
@@ -141,9 +147,16 @@ def _set_model(engine, value):
         engine.model_id = value
     model = get_model(engine.model_id)
     lines = [f"Active model: **{model['name']}**. {model['purpose']}", ""]
+    if engine.model_id != "cipher":
+        lines[0] += " For code, `/model cipher` is made for it."
     if engine.model_id == "apex2":
         lines[0] += " (Listening works in the desktop app; here Apex 2 answers like Apex 1.)"
-    lines += [f"- `/model {key}`: {m['short']}. {m['purpose']}" for key, m in MODELS.items()]
+    lines += [f"- `/model {key}`: {MODELS[key]['short']}. {MODELS[key]['purpose']}" for key in current_models()]
+    old = old_models()
+    if old:
+        lines += ["", "Old models (a newer model replaced them; they still work):"]
+        lines += [f"- `/model {key}`: {MODELS[key]['short']}, replaced by "
+                  f"{MODELS[MODELS[key]['replaced_by']]['short']}." for key in old]
     return "\n".join(lines)
 
 
@@ -151,7 +164,7 @@ def _set_thinking(engine, value):
     locked = get_model(engine.model_id)["thinking"]
     if locked != "toggle":
         state = "never thinks" if locked == "never" else "always thinks"
-        return f"{get_model(engine.model_id)['short']} {state}. Use `/model apex` to choose with /think."
+        return f"{get_model(engine.model_id)['short']} {state}. Use `/model cipher` or `/model apex2` to choose with /think."
     if value in {"on", "off"}:
         engine.thinking_enabled = value == "on"
     elif value:
@@ -225,12 +238,12 @@ def load_text_file(path, limit=None):
     return text[:limit], truncated, ""
 
 
-def read_named_file(engine, user_input: str, quiet=False, token_callback=None):
-    """Handle `/read <path> [task]`: read a text file the user names and ask the model about it.
-    Only reads; it never changes, runs or deletes anything."""
-    match = _PATH_AND_TASK.fullmatch(user_input[len("/read"):])
-    if not user_input[len("/read"):].strip() or not match:
-        return 'Usage: /read <path> [what you want me to do]   e.g. /read "C:\\Projects\\app.py" Find the bug'
+def _read_and_ask(engine, arguments, make_task, usage, quiet, token_callback):
+    """Read the file named at the start of `arguments` and ask the model make_task(note) about it,
+    where note is whatever the user wrote after the path. Only reads."""
+    match = _PATH_AND_TASK.fullmatch(arguments)
+    if not arguments.strip() or not match:
+        return usage
     path = _resolve(engine, match.group(1) or match.group(2) or match.group(3))
     file_content, truncated, problem = load_text_file(path)
     if problem == "not found":
@@ -239,9 +252,49 @@ def read_named_file(engine, user_input: str, quiet=False, token_callback=None):
         return f"That is a folder, not a file. Use /files \"{path}\" to see what is in it."
     if problem:
         return f"{path.name} is {problem}, so it can't be read as text." if problem.startswith("not a text") else f"Could not read {path}: {problem}"
-    task = (match.group(4) or "").strip() or "Review and explain this file."
+    task = make_task((match.group(4) or "").strip())
     file_prompt = build_file_prompt(task, str(path), file_content, truncated)
+    # The file stays in the chat memory, so follow-up questions can refer to it.
     return engine.query_local_llm(file_prompt, quiet=quiet, token_callback=token_callback)
+
+
+def read_named_file(engine, user_input: str, quiet=False, token_callback=None):
+    """Handle `/read <path> [task]`: read a text file the user names and ask the model about it.
+    Only reads; it never changes, runs or deletes anything."""
+    return _read_and_ask(
+        engine, user_input[len("/read"):], lambda note: note or "Review and explain this file.",
+        'Usage: /read <path> [what you want me to do]   e.g. /read "C:\\Projects\\app.py" Find the bug',
+        quiet, token_callback)
+
+
+# Coding shortcuts: /review, /explain, /fix and /tests read one file and ask a set question.
+# The model only answers; any change it suggests is for the user to make.
+CODE_TASKS = {
+    "review": ("Review this code. List the real problems, most important first: bugs, edge cases, "
+               "security problems and confusing parts. For each, name the function or line and show "
+               "the fix as code. If it looks fine, say so in one sentence."),
+    "explain": ("Explain this code: first what it is for in one or two sentences, then how it works "
+                "part by part, then anything surprising or easy to get wrong."),
+    "fix": ("Find the most likely bug in this code and fix it. Name the cause in one sentence, then "
+            "show the complete corrected function or block. If you see no bug, say so and list "
+            "what you checked."),
+    "tests": ("Write unit tests for this code with the test tool it already uses, or the language's "
+              "standard one. Cover normal cases, edge cases and errors. Give one complete test file "
+              "and the command to run it."),
+}
+
+
+def code_task(engine, name, arguments, quiet=False, token_callback=None):
+    """Handle `/review|/explain|/fix|/tests <path> [note]`."""
+    def make_task(note):
+        if not note:
+            return CODE_TASKS[name]
+        label = "The problem the user sees" if name == "fix" else "The user adds"
+        return f"{CODE_TASKS[name]}\n{label}: {note}"
+    return _read_and_ask(
+        engine, arguments, make_task,
+        f'Usage: /{name} <path> [note]   e.g. /{name} app.py' + (' it crashes on empty input' if name == "fix" else ''),
+        quiet, token_callback)
 
 
 # @notes.txt or @"My Notes.txt" inside a message reads that file in (like @-mentions in coding CLIs).

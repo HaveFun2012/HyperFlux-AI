@@ -19,10 +19,10 @@ from hyperflux.core.commands import handle_runtime_command
 from hyperflux.core.formatting import repair_collapsed_tables
 from hyperflux.core.math_solver import SafeMathSolver
 from hyperflux.core.models import (
-    DEFAULT_MODEL,
     DEFAULT_PERSONA,
     MAX_CUSTOM_INSTRUCTIONS,
     PERSONAS,
+    TERMINAL_DEFAULT_MODEL,
     reply_budget,
 )
 from hyperflux.core.prompts import (
@@ -68,8 +68,8 @@ class HyperFluxEngine:
         # Toggled with /think on|off. Off by default: quick, direct answers feel instant.
         # Riddles and real-world scenarios still think (see wants_thinking); Horizon always does.
         self.thinking_enabled = False
-        # Flash 1 / Apex 1 / Horizon 1; switched with /model.
-        self.model_id = DEFAULT_MODEL
+        # The terminal is for coding, so it starts in Cipher 1; /model switches.
+        self.model_id = TERMINAL_DEFAULT_MODEL
         # Set with /persona and /instructions; remembered between sessions.
         self.persona = DEFAULT_PERSONA
         self.custom_instructions = ""

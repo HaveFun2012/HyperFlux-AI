@@ -51,8 +51,33 @@ class ModelTierTests(unittest.TestCase):
         self.assertIn("Have a view.", prompt)  # Apex 1's own style follows
         self.assertNotIn("You are Apex 1", prompt)
         self.assertIn("<|think|>", self._payload("apex2", think=True)["prompt"])  # Think button, like Apex 1
-        self.assertIn("HyperFlux offers four models", prompt)
-        self.assertEqual(list(MODELS), ["flash", "apex", "apex2", "horizon"])
+        self.assertIn("HyperFlux offers five models", prompt)
+        self.assertEqual(list(MODELS), ["flash", "apex", "apex2", "cipher", "horizon"])
+
+    def test_replaced_models_are_listed_apart_but_still_work(self):
+        from hyperflux.core.models import current_models, old_models
+        self.assertEqual(old_models(), ["apex"])
+        self.assertEqual(current_models(), ["flash", "apex2", "cipher", "horizon"])
+        with patch.object(HyperFluxEngine, "_load_model_name"):
+            engine = HyperFluxEngine()
+        listing = engine.handle_runtime_command("/model")
+        current, old = listing.split("Old models")
+        self.assertNotIn("/model apex`", current)
+        self.assertIn("`/model apex`: Apex 1, replaced by Apex 2.", old)
+        self.assertIn("HyperFlux Apex 1", engine.handle_runtime_command("/model apex"))
+        self.assertEqual(engine.model_id, "apex")
+
+    def test_cipher_is_the_coding_model_and_the_terminal_default(self):
+        with patch.object(HyperFluxEngine, "_load_model_name"):
+            self.assertEqual(HyperFluxEngine().model_id, "cipher")
+        prompt = self._payload("cipher", "Write a function that sorts a list.", think=False)["prompt"]
+        self.assertIn("You are Cipher 1", prompt)
+        self.assertIn("Lead with the code or the fix", prompt)
+        self.assertIn("csv.DictReader", prompt)  # its own coding examples
+        self.assertNotIn("great wall of china", prompt)
+        self.assertNotIn("You are Apex 1", prompt)
+        self.assertIn("made for\ncoding", prompt)
+        self.assertIn("<|think|>", self._payload("cipher", think=True)["prompt"])  # follows /think
 
     def test_flash_never_thinks_and_stays_short(self):
         payload = self._payload("flash", think=True)

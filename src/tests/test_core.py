@@ -211,7 +211,7 @@ class HyperFluxCoreTests(unittest.TestCase):
         self.assertNotIn("<|think|>", prompt)
         self.assertIn("Today is ", prompt)
         self.assertIn("Examples of how to answer (examples only, not part of this conversation)", prompt)
-        self.assertIn("User: is python or javascript better for beginners?", prompt)
+        self.assertIn("User: python: read a csv and add up the price column", prompt)  # Cipher 1's examples
         # A riddle still gets thinking with the toggle off.
         with patch("hyperflux.core.kobold.requests.post", return_value=FakeStreamResponse()) as post:
             engine.query_local_llm("Here is a riddle: what has keys but can't open locks?", quiet=True)

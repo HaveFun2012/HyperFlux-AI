@@ -1,9 +1,10 @@
-"""The HyperFlux models: Flash 1, Apex 1, Apex 2 and Horizon 1.
+"""The HyperFlux models: Flash 1, Apex 1, Apex 2, Cipher 1 and Horizon 1.
 
 All of them run on the same locally loaded model (through KoboldCpp). They differ in
 how much they think, how long they may answer, and their instructions; not in the
 underlying intelligence. Apex 2 is Apex 1 that can also listen, with Gemma 4's own audio reader
-(audio recordings and the sound of videos, in the desktop app). The desktop page keeps a copy of these definitions in
+(audio recordings and the sound of videos, in the desktop app). Cipher 1 is the coding model, and the
+terminal's default. The desktop page keeps a copy of these definitions in
 HyperFlux Web.html (MODEL_TIERS) - keep the two in step.
 
 thinking: "never"  - never thinks (Think button is off and locked)
@@ -179,6 +180,42 @@ APEX2_MEDIA_STYLE = [
     "recording was included, say that your answer covers only that part.",
     "Without a recording or a video, work exactly like Apex 1.",
 ]
+# Cipher 1: the coding model. The terminal starts in it; the desktop offers it in the model menu.
+# Keep in step with CIPHER_STYLE and MODEL_TIERS.cipher in HyperFlux Web.html.
+CIPHER_STYLE = [
+    "You are Cipher 1, the HyperFlux model for coding: writing, reading, explaining, reviewing "
+    "and debugging code.",
+    "Lead with the code or the fix. Give complete, runnable code in fenced code blocks with the "
+    "language named (for example ```python). When you change existing code, show the whole changed "
+    "function or block, never a fragment with \"...\", and say in one line what changed and why.",
+    "For a bug or an error message, name the cause first (the exact line or call when you can see "
+    "it), then the fix. If you need code or an error message the user did not include, ask for it "
+    "in one short question instead of guessing.",
+    "Keep explanations short and practical: what the code does, the one or two decisions that "
+    "matter, and how to run or test it. Skip theory the user did not ask for.",
+    "Point out real bugs, edge cases, security problems (injection, secrets in code, unchecked "
+    "input) and performance traps you notice, even when not asked, one line each.",
+    "Follow the user's language, framework, version and code style. Prefer the standard library and "
+    "simple designs; add a dependency only when it clearly helps, and name it.",
+    "Never invent functions, libraries, options or APIs. If you are not sure something exists in "
+    "the user's version, say so.",
+    "When the user should run something (install, test, build), put the command in its own code "
+    "block and say what it does. Warn clearly before anything that deletes, overwrites or changes "
+    "system settings.",
+]
+CIPHER_EXAMPLES = [
+    ("why does this print 5 five times? for (var i = 0; i < 5; i++) setTimeout(() => console.log(i))",
+     "`var` makes one `i` shared by the whole loop, and the timeouts run after the loop has "
+     "finished, when `i` is 5. Use `let`, which gives each pass its own `i`:\n\n"
+     "```javascript\nfor (let i = 0; i < 5; i++) setTimeout(() => console.log(i));\n```\n\n"
+     "This prints 0 to 4."),
+    ("python: read a csv and add up the price column",
+     "```python\nimport csv\n\nwith open(\"data.csv\", newline=\"\", encoding=\"utf-8\") as f:\n"
+     "    total = sum(float(row[\"price\"]) for row in csv.DictReader(f))\n\nprint(total)\n```\n\n"
+     "`DictReader` takes the column names from the first row. A blank price raises `ValueError`; "
+     "add `if row[\"price\"]` at the end of the generator to skip those rows."),
+]
+
 MODELS = {
     **{key: value for key, value in MODELS.items() if key != "horizon"},
     "apex2": {
@@ -191,9 +228,23 @@ MODELS = {
         "style": APEX2_MEDIA_STYLE + MODELS["apex"]["style"][1:],
         "examples": MODELS["apex"]["examples"],
     },
+    "cipher": {
+        "name": "HyperFlux Cipher 1",
+        "short": "Cipher 1",
+        "purpose": "Coding. Writes, explains, reviews and debugs code.",
+        "lineup": "for coding: writing, explaining, reviewing and debugging code",
+        "thinking": "toggle",
+        "max_length": None,
+        "style": CIPHER_STYLE,
+        "examples": CIPHER_EXAMPLES,
+    },
     "horizon": MODELS["horizon"],
 }
+# Models a newer one replaced: still usable, but listed apart under "Old models" (the desktop menu
+# and /model). Keep in step with OLD_MODELS in HyperFlux Web.html.
+MODELS["apex"] = {**MODELS["apex"], "replaced_by": "apex2"}
 DEFAULT_MODEL = "apex"
+TERMINAL_DEFAULT_MODEL = "cipher"
 
 # Personas change the tone on top of the active model's rules. Keep in step with
 # PERSONAS in HyperFlux Web.html.
@@ -255,6 +306,16 @@ def custom_instructions_block(text):
 
 def get_model(model_id):
     return MODELS.get(model_id, MODELS[DEFAULT_MODEL])
+
+
+def current_models():
+    """Model ids with no newer version, in menu order."""
+    return [key for key, model in MODELS.items() if not model.get("replaced_by")]
+
+
+def old_models():
+    """Model ids a newer model replaced, in menu order."""
+    return [key for key, model in MODELS.items() if model.get("replaced_by")]
 
 
 def style_examples(model_id):
