@@ -1,13 +1,16 @@
-"""Terminal theme, shared console, and rendering helpers."""
+"""Terminal theme, shared console, and rendering helpers.
 
-import ctypes
-import os
-from ctypes import wintypes
+The layout follows modern coding CLIs (a welcome box, a framed input with a status line under it,
+"●" answers and "⎿" result lines), but HyperFlux stays a chat and reading helper: it never runs
+commands or changes files.
+"""
 
 from rich import box
 from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
+from rich.padding import Padding
 from rich.panel import Panel
+from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
@@ -21,132 +24,145 @@ custom_theme = Theme({
     "code": "#67E8F9",
     "success": "bold #34D399",
     "error": "bold #F87171",
+    "frame": "#4B5563",
+    "note": "#FBBF24",
 })
 
 console = Console(theme=custom_theme)
-THINKING_PREVIEW_LINES = 12
+THINKING_PREVIEW_LINES = 8
+PROMPT = "> "
+CONTINUATION = "  "
+
+
+def _bulleted(bullet: Text, body: RenderableType) -> Table:
+    """A bullet in its own narrow column, so wrapped lines stay indented under the text."""
+    grid = Table.grid(padding=(0, 1))
+    grid.add_column(width=1, no_wrap=True)
+    grid.add_column(ratio=1)
+    grid.add_row(bullet, body)
+    return grid
 
 
 class UI:
     @staticmethod
-    def header(model_name):
-        """Render a compact terminal header without full-width boxes."""
-        title = Text()
-        title.append(" ✦ ", style="brand")
-        title.append("HyperFlux", style="bold white")
-        title.append(" · terminal", style="dim")
-        console.print(title)
-
-        details = Text()
-        details.append("  Model ", style="dim")
-        details.append(model_name, style="bold #67E8F9")
-        details.append(" · KoboldCPP :5001", style="dim")
-        console.print(details)
-        console.print(Text("  Ctrl+Enter: new line · Enter: send", style="dim"))
-        console.print(Text("  /help · /model · /sys · /search · /read · /files · /folder · /exit", style="dim"))
+    def header(model_name, folder=None, mode=None):
+        """The welcome box."""
+        lines = Text()
+        lines.append("✻ ", style="brand")
+        lines.append("Welcome to HyperFlux", style="bold white")
+        lines.append(" · terminal\n\n", style="dim")
+        lines.append("  /help for commands · /files to look around · /read to open a file\n\n", style="dim")
+        if folder is not None:
+            lines.append("  folder  ", style="dim")
+            lines.append(f"{folder}\n", style="white")
+        lines.append("  model   ", style="dim")
+        lines.append(str(model_name), style="bold #67E8F9")
+        if mode:
+            lines.append(f" · {mode}", style="#67E8F9")
+        console.print()
+        console.print(Panel(lines, box=box.ROUNDED, border_style="brand", padding=(0, 1), expand=False))
+        console.print(Padding(Text("Reads the files you name and suggests commands. Never runs them or changes files.",
+                                   style="dim"), (0, 0, 0, 1)))
         console.print()
 
+    # ----- the input box --------------------------------------------------------------------
     @staticmethod
-    def show_composer():
-        """Place the prompt bar on the terminal's bottom row when available."""
-        if os.name == "nt" and console.is_terminal:
-            class Coord(ctypes.Structure):
-                _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short)]
+    def rule() -> str:
+        return "─" * max(10, console.size.width)
 
-            class SmallRect(ctypes.Structure):
-                _fields_ = [
-                    ("left", ctypes.c_short),
-                    ("top", ctypes.c_short),
-                    ("right", ctypes.c_short),
-                    ("bottom", ctypes.c_short),
-                ]
+    @staticmethod
+    def show_composer(footer: str = ""):
+        """Top line, the prompt, then the bottom line and status drawn below it; the cursor is left
+        after the prompt. Relative cursor moves keep this right when the screen scrolls."""
+        UI._footer = footer
+        console.print(Text(UI.rule(), style="frame"))
+        UI.draw_below(PROMPT)
 
-            class ConsoleScreenBufferInfo(ctypes.Structure):
-                _fields_ = [
-                    ("size", Coord),
-                    ("cursor_position", Coord),
-                    ("attributes", wintypes.WORD),
-                    ("window", SmallRect),
-                    ("maximum_window_size", Coord),
-                ]
+    @staticmethod
+    def draw_below(current_line_text: str):
+        """Redraw the bottom line and status under the line being typed, then put the cursor back
+        at the end of that line."""
+        footer = getattr(UI, "_footer", "")
+        width = console.size.width
+        status = (" " + footer)[: max(0, width - 1)]
+        column = len(current_line_text) % max(1, width)
+        console.file.write("\r\x1b[J")
+        console.file.write("\x1b[38;2;103;232;249m" + current_line_text[:len(PROMPT)] + "\x1b[0m" + current_line_text[len(PROMPT):]
+                           if current_line_text.startswith(PROMPT) else current_line_text)
+        console.file.write("\n\x1b[38;2;75;85;99m" + UI.rule() + "\x1b[0m\n\x1b[38;2;148;163;184m" + status + "\x1b[0m")
+        console.file.write("\x1b[2A\r" + (f"\x1b[{column}C" if column else ""))
+        console.file.flush()
 
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            get_std_handle = kernel32.GetStdHandle
-            get_std_handle.argtypes = [wintypes.DWORD]
-            get_std_handle.restype = wintypes.HANDLE
-            get_screen_buffer_info = kernel32.GetConsoleScreenBufferInfo
-            get_screen_buffer_info.argtypes = [
-                wintypes.HANDLE,
-                ctypes.POINTER(ConsoleScreenBufferInfo),
-            ]
-            get_screen_buffer_info.restype = wintypes.BOOL
-
-            output_handle = get_std_handle(wintypes.DWORD(-11))
-            screen_info = ConsoleScreenBufferInfo()
-            if output_handle and output_handle != wintypes.HANDLE(-1).value and (
-                get_screen_buffer_info(output_handle, ctypes.byref(screen_info))
-            ):
-                if screen_info.cursor_position.y >= screen_info.window.bottom:
-                    console.file.write("\r\n")
-                console.file.write(f"\x1b[{console.size.height};1H")
-                console.file.flush()
-        else:
-            console.print()
-        console.print(Text("❯ ", style="user"), end="")
+    @staticmethod
+    def close_composer(physical_lines: int):
+        """Wipe the input box (top line, typed lines, bottom line and status) once it is sent."""
+        console.file.write(f"\x1b[{physical_lines}A\r\x1b[J" if physical_lines else "\r\x1b[J")
+        console.file.flush()
 
     @staticmethod
     def hide_composer():
-        """Clear the live prompt line before generation starts."""
-        console.print("\r\x1b[2K", end="")
+        """Clear the live prompt line."""
+        console.file.write("\r\x1b[2K")
+        console.file.flush()
 
+    # ----- conversation -----------------------------------------------------------------------
     @staticmethod
     def render_user_message(text: str):
-        prompt = Text("❯ ", style="user")
-        prompt.append(text, style="white")
-        console.print(prompt)
+        message = Text(PROMPT, style="dim")
+        message.append(text.replace("\n", "\n" + CONTINUATION), style="#CBD5E1")
+        console.print(message)
+        console.print()
+
+    @staticmethod
+    def render_action(name: str, target: str, result: str = "read only"):
+        """A line saying what HyperFlux looked at, like "● Read(app.py)" / "⎿ read only"."""
+        line = Text()
+        line.append(name, style="bold white")
+        line.append(f"({target})" if target else "", style="white")
+        console.print(_bulleted(Text("●", style="success"), line))
+        console.print(Padding(_bulleted(Text("⎿", style="dim"), Text(result, style="dim")), (0, 0, 0, 2)))
+        console.print()
+
+    @staticmethod
+    def render_note(text: str):
+        console.print(Padding(_bulleted(Text("⎿", style="dim"), Text(text, style="note")), (0, 0, 0, 2)))
 
     @staticmethod
     def assistant_panel(text: str, status: str = "", thinking: str = ""):
-        """Assistant turn. `thinking` streams dimmed while the model thinks; once the
-        answer starts, callers drop it and pass a short "Thought for Ns" status."""
-        heading = Text("✦ HyperFlux", style="bold white")
-        content: list[RenderableType] = [heading]
+        """The assistant turn while it streams and when it is done. `thinking` is shown dimmed
+        while the model thinks; once the answer starts, callers pass a short "Thought for Ns"."""
+        parts: list[RenderableType] = []
+        working = status.startswith(("Thinking", "Generating", "Working"))
         if status:
-            content.append(Text(status, style="dim"))
+            parts.append(Text(status.replace("...", "…"), style="brand" if working else "dim"))
         if thinking:
-            # Show only the latest lines so the panel doesn't grow off-screen.
+            # Only the latest lines, so a long thought doesn't push the screen around.
             recent = "\n".join(render_math_for_terminal(thinking).splitlines()[-THINKING_PREVIEW_LINES:])
-            content.append(Text(recent, style="italic #94A3B8"))
+            parts.append(Padding(Text(recent, style="italic #94A3B8"), (0, 0, 0, 2)))
         if text:
             # The terminal can't draw LaTeX, so show maths as plain symbols (3/4 × 2).
-            text = render_math_for_terminal(text)
-            content.append(Markdown(text, code_theme="monokai"))
-        return Panel(
-            Group(*content),
-            box=box.SQUARE,
-            border_style="#4B5563",
-            style="on #1F2937",
-            padding=(0, 1),
-            expand=True,
-        )
+            parts.append(Markdown(render_math_for_terminal(text), code_theme="monokai"))
+        if not parts:
+            parts.append(Text("Working…", style="brand"))
+            working = True
+        # "✻" while it works, "●" once the answer is there.
+        bullet = Text("✻", style="brand") if working and not text else Text("●", style="brand")
+        return _bulleted(bullet, Group(*parts))
 
     @staticmethod
     def render_assistant_response(text: str):
-        """Render the assistant turn in a square, gray-backed panel."""
-        console.print()
         console.print(UI.assistant_panel(text))
         console.print()
 
     @staticmethod
-    def restart(model_name: str, transcript):
-        """Redraw the terminal UI without resetting the engine or transcript."""
+    def restart(model_name: str, transcript, folder=None, mode=None):
+        """Redraw the screen without resetting the engine or transcript."""
         console.clear()
-        UI.header(model_name)
+        UI.header(model_name, folder, mode)
         for user_message, assistant_response in transcript:
             UI.render_user_message(user_message)
             UI.render_assistant_response(assistant_response)
 
     @staticmethod
     def render_error(text):
-        console.print(Text("Error: ", style="error"), end="")
-        console.print(Text(text, style="error"))
+        console.print(_bulleted(Text("●", style="error"), Text(text, style="error")))

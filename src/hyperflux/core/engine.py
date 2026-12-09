@@ -222,10 +222,8 @@ class HyperFluxEngine:
         try:
             generation_started = time.perf_counter()
             thought_seconds = None
-            if not quiet:
-                console.print()
             live_context = nullcontext(None) if quiet else Live(
-                UI.assistant_panel("", "Thinking..."),
+                UI.assistant_panel("", "Thinking..." if thinking_enabled else "Working..."),
                 console=console,
                 refresh_per_second=8,
                 transient=False,
