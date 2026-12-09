@@ -51,16 +51,15 @@ class _Ticking:
         yield text
 
 
-# A small star that bobs: "*" is drawn near the top of the line and "∗" (the asterisk operator)
-# is the same star in the middle, so switching between them moves it up and down.
-# No ✳ or ✴ anywhere: Windows draws those as coloured emoji, not as text.
-SPINNER_FRAMES = "***∗∗∗"
+# A star that grows and shrinks. (It can't also move up and down: a terminal draws each
+# character at a fixed height in its row.) No ✳ or ✴: Windows draws those as coloured emoji.
+SPINNER_FRAMES = "·✢✶✻✽✻✶✢"
 EMOJI_LOOKING = "✳✴❇✨"
 SPINNER_FPS = 8
 
 
 def spinner_frame(now=None):
-    """The star for this moment: up for a moment, then centred, a little over once a second."""
+    """The star for this moment: it grows and shrinks about once a second."""
     now = time.monotonic() if now is None else now
     return SPINNER_FRAMES[int(now * SPINNER_FPS) % len(SPINNER_FRAMES)]
 
