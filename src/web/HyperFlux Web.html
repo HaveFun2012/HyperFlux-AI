@@ -2591,7 +2591,7 @@ function attachmentDisplayName(attachment) {
   if (attachment.kind === 'image') return attachment.name + (attachment.image ? ' · picture' : ' · picture (removed to save space)');
   if (attachment.kind === 'video') {
     return attachment.name + (attachment.loading ? ' · reading the video\u2026' : hasVideo(attachment)
-      ? ' · video · ' + attachment.frames.length + ' frames' : ' · video (frames removed to save space)');
+      ? ' · video · ' + attachment.frames.length + ' frames · answers can take a few minutes' : ' · video (frames removed to save space)');
   }
   return attachment.name + (attachment.truncated ? ' · first 3,000 characters' : '');
 }
@@ -4929,6 +4929,10 @@ var HF = (function(){
           await readPicture(attachment, prompt, statusNode, requestController.signal);
         } else if (hasVideo(attachment) && !visionReady) {
           await readVideo(attachment, prompt, statusNode, requestController.signal);
+        }
+        // Each frame is a picture for the model to read, so a video answer is slow on a modest PC.
+        if (hasVideo(attachment) && visionReady) {
+          setPreparingLabel(statusNode, 'Watching ' + attachment.frames.length + ' frames… this can take a few minutes');
         }
         // Research first when the question needs current or specific facts (pictures are answered as-is).
         var research = attachment || skipsResearchForApp(prompt) ? null : await startResearch(prompt, statusNode, requestController.signal, null);
