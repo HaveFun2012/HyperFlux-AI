@@ -21,8 +21,8 @@ from hyperflux.core.commands import (
     _resolve,
     build_mentions_prompt,
     find_mentions,
-    load_text_file,
     mentioned_files,
+    read_to_fit,
     split_path_argument,
 )
 from hyperflux.core.engine import HyperFluxEngine, _thought_label
@@ -271,7 +271,7 @@ def run_terminal():
             if user_input.strip().startswith("/") and len(arguments) == 2:
                 target = (split_path_argument(engine, arguments[1]) or (target,))[0]
             entry = {"path": _resolve(engine, target)}
-            entry["content"], entry["truncated"], entry["problem"] = load_text_file(entry["path"])
+            entry["content"], entry["truncated"], entry["problem"] = read_to_fit(engine, entry["path"])
             UI.render_action("Read", target, _read_summary(entry))
         elif action:
             UI.render_action(*action)

@@ -11,6 +11,7 @@ from hyperflux.config import Config
 _SERVER = Config.KOBOLD_API_URL.rsplit("/api/v1/generate", 1)[0]
 STREAM_URL = _SERVER + "/api/extra/generate/stream"
 MAX_CONTEXT_URL = _SERVER + "/api/extra/true_max_context_length"
+TOKEN_COUNT_URL = _SERVER + "/api/extra/tokencount"
 
 
 def stream_generate(payload, on_token):
@@ -80,6 +81,17 @@ def fetch_max_context():
     except (requests.exceptions.RequestException, ValueError, AttributeError):
         return None
     return value if isinstance(value, int) and value > 0 else None
+
+
+def count_tokens(text):
+    """How many tokens the loaded model makes of text, or None if the server can't say."""
+    try:
+        response = requests.post(TOKEN_COUNT_URL, json={"prompt": text}, timeout=10)
+        response.raise_for_status()
+        value = response.json().get("value")
+    except (requests.exceptions.RequestException, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, int) and value >= 0 else None
 
 
 def fetch_model_name():

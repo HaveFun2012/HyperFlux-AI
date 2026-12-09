@@ -241,6 +241,20 @@ def load_text_file(path, limit=None):
     return text[:limit], truncated, ""
 
 
+def read_to_fit(engine, path, share=1):
+    """(text, truncated, problem) like load_text_file, but cut to the room the conversation memory
+    has left for files (split between `share` files), counted in the model's own tokens."""
+    room_of = getattr(engine, "file_token_room", None)
+    if room_of is None:  # not a full engine (tests): the fixed limit
+        return load_text_file(path, max(2000, Config.MAX_READ_FILE_CHARS // share))
+    text, truncated, problem = load_text_file(path)
+    if problem or not text:
+        return text, truncated, problem
+    room = max(Config.MIN_FILE_TOKENS, room_of() // share)
+    text, cut = engine.fit_to_tokens(text, room)
+    return text, truncated or cut, problem
+
+
 def split_path_argument(engine, arguments):
     """(path as typed, the rest) for "<path> [note]", or None when there is no path.
 
@@ -268,7 +282,7 @@ def _read_and_ask(engine, arguments, make_task, usage, quiet, token_callback):
     if parsed is None:
         return usage
     path = _resolve(engine, parsed[0])
-    file_content, truncated, problem = load_text_file(path)
+    file_content, truncated, problem = read_to_fit(engine, path)
     if problem == "not found":
         return f"Not found: {path}"
     if problem == "a folder, not a file":
@@ -341,9 +355,8 @@ def mentioned_files(engine, text):
             path = _resolve(engine, trimmed)
             name = trimmed
         files.append({"name": name, "path": path})
-    room = max(2000, Config.MAX_READ_FILE_CHARS // max(1, len(files)))
     for entry in files:
-        entry["content"], entry["truncated"], entry["problem"] = load_text_file(entry["path"], room)
+        entry["content"], entry["truncated"], entry["problem"] = read_to_fit(engine, entry["path"], max(1, len(files)))
     return files
 
 

@@ -142,5 +142,38 @@ class EarlierFilesTests(unittest.TestCase):
         self.assertEqual(sent["max_context_length"], 8096)
 
 
+class FileRoomTests(unittest.TestCase):
+    def engine(self):
+        from unittest.mock import patch
+        from hyperflux.core import kobold
+        from hyperflux.core.engine import HyperFluxEngine
+        with patch.object(kobold, "fetch_model_name", return_value="gemma"), \
+             patch.object(kobold, "fetch_max_context", return_value=8096):
+            return HyperFluxEngine()
+
+    def test_files_get_what_the_answer_and_instructions_leave(self):
+        from unittest.mock import patch
+        from hyperflux.core import kobold
+        engine = self.engine()
+        self.assertEqual(engine.reply_budget("cipher"), 2048)
+        with patch.object(kobold, "count_tokens", return_value=2600):
+            self.assertEqual(engine.file_token_room(), 8096 - 2048 - 2600 - 300)
+
+    def test_a_file_is_cut_by_real_tokens_and_a_short_one_is_left_whole(self):
+        from unittest.mock import patch
+        from hyperflux.core import kobold
+        engine = self.engine()
+        count = lambda text: len(text) // 4  # a stand-in tokenizer: 4 characters a token
+        with patch.object(kobold, "count_tokens", side_effect=count):
+            self.assertEqual(engine.fit_to_tokens("a" * 4000, 1000), ("a" * 4000, False))
+            text, cut = engine.fit_to_tokens("a" * 20000, 1000)
+        self.assertTrue(cut)
+        self.assertLessEqual(len(text) // 4, 1000)
+        self.assertGreater(len(text), 3500)
+        with patch.object(kobold, "count_tokens", return_value=None):  # no server: the estimate
+            text, cut = engine.fit_to_tokens("a" * 20000, 1000)
+        self.assertEqual((len(text), cut), (1000 * 3, True))
+
+
 if __name__ == "__main__":
     unittest.main()

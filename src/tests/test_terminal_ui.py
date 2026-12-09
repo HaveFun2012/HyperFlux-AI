@@ -262,6 +262,16 @@ class LongAnswerTests(unittest.TestCase):
         self.assertGreater(len(frames), 3)
         self.assertFalse(set(ui.SPINNER_FRAMES) & set(ui.EMOJI_LOOKING))  # drawn as plain stars
 
+    def test_new_tokens_wait_for_the_steady_refresh_instead_of_redrawing_at_once(self):
+        live = ui.TailLive(ui.UI.assistant_panel(""), console=self.screen())
+        with patch.object(ui.TailLive, "refresh") as redraw:
+            for count in range(50):
+                live.update(ui.UI.assistant_panel("part " * count), refresh=True)
+        redraw.assert_not_called()
+        screen = self.screen()
+        screen.print(live.latest)
+        self.assertEqual(screen.file.getvalue().count("part"), 49)  # the newest view is kept
+
     def test_the_finished_answer_has_no_writing_line(self):
         screen = self.screen()
         with ui.TailLive(ui.UI.assistant_panel(""), console=screen, auto_refresh=False) as live:

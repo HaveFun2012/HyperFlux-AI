@@ -14,11 +14,17 @@ class Config:
     # Times a reply that hit max_length is continued automatically.
     MAX_AUTO_CONTINUE = 3
     ESTIMATED_CHARS_PER_TOKEN = 3
-    MAX_READ_FILE_CHARS = 12000  # about 4,000 tokens: fits an 8K conversation memory
+    # The most of one file that is ever read. How much of it is sent depends on the room left in
+    # the conversation memory (HyperFluxEngine.file_token_room), so a file never pushes out the
+    # instructions; with an 8K memory that is roughly 10,000 characters.
+    MAX_READ_FILE_CHARS = 60000
+    MIN_FILE_TOKENS = 500  # always send at least this much of a file, even when memory is tight
     DEFAULT_TEMPERATURE = 0.70
     MIN_TEMPERATURE = 0.0
     MAX_TEMPERATURE = 2.0
-    DEFAULT_MAX_LENGTH = 4096
+    # Room kept free for each answer. A longer answer is continued automatically, so this is
+    # not a cap on its length; keeping it small leaves room for files and the chat.
+    DEFAULT_MAX_LENGTH = 2048
     MIN_MAX_LENGTH = 1
     MAX_MAX_LENGTH = 6144
     # The desktop app's file reading still uses this folder; the terminal reads what the user names.

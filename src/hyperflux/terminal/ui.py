@@ -51,7 +51,8 @@ class _Ticking:
         yield text
 
 
-# No ✳ or ✴: Windows draws those as coloured emoji, not as text.
+# No ✳ or ✴: Windows draws those as coloured emoji, not as text. (A star can't bob up and down:
+# a terminal draws each character at a fixed place in its row, so it grows and shrinks instead.)
 SPINNER_FRAMES = "·✢✶✻✽✻✶✢"
 EMOJI_LOOKING = "✳✴❇✨"
 SPINNER_FPS = 8
@@ -89,11 +90,18 @@ class LiveTail:
 
     def __init__(self, renderable):
         self.renderable = renderable
+        self._laid_out = None  # (width, lines): the answer only changes when a new view comes in
 
     def __rich_console__(self, console, options):
         writing = not getattr(self.renderable, "hyperflux_working", True)
         room = max(4, console.size.height - self.RESERVE - (2 if writing else 0))
-        lines = console.render_lines(self.renderable, options.update(height=None), pad=False)
+        if writing and self._laid_out and self._laid_out[0] == options.max_width:
+            lines = self._laid_out[1]
+        else:
+            # Without an answer yet the view holds the turning star, so it is drawn every time.
+            lines = console.render_lines(self.renderable, options.update(height=None), pad=False)
+            if writing:
+                self._laid_out = (options.max_width, lines)
         if len(lines) > room:
             hidden = len(lines) - (room - 1)
             yield Text(f"  ↑ {hidden} more line{'s' if hidden != 1 else ''} above · all of it is shown when done",
@@ -116,8 +124,20 @@ class TailLive(Live):
         super().__init__(LiveTail(renderable), transient=True, **kwargs)
 
     def update(self, renderable, *, refresh=False):
+        """Keep the newest view; the steady refresh draws it. Drawing on every token as well
+        made the bottom rows stutter and kept the CPU busy re-laying out the whole answer."""
         self.latest = renderable
-        super().update(LiveTail(renderable), refresh=refresh)
+        super().update(LiveTail(renderable), refresh=refresh and not self.auto_refresh)
+
+    def refresh(self):
+        # Ask the terminal to show each redraw in one go (synchronized output; terminals that
+        # don't know it ignore it), so a half-drawn frame never flashes.
+        self.console.file.write("\x1b[?2026h")
+        try:
+            super().refresh()
+        finally:
+            self.console.file.write("\x1b[?2026l")
+            self.console.file.flush()
 
     def stop(self):
         was_running = self.is_started

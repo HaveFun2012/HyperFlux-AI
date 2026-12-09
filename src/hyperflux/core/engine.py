@@ -184,6 +184,36 @@ class HyperFluxEngine:
         return reply_budget(model_id or self.last_model_id or self.model_id, self.max_length,
                             self.max_context_length)
 
+    def file_token_room(self):
+        """Tokens a file may take: the conversation memory minus the room kept for the answer,
+        the instructions and a little for the wording around the file."""
+        if not getattr(self, "context_checked", True):
+            self._load_model_name()
+        model_id = TERMINAL_DEFAULT_MODEL if self.model_id == AUTO_ID else self.model_id
+        instructions = self.system_instruction or build_system_instruction(
+            self.get_capabilities(), model_id, self.persona, self.custom_instructions)
+        instructions += "\n\n" + build_thinking_instruction("", self.thinking_enabled, model_id)
+        instruction_tokens = kobold.count_tokens(instructions)
+        if instruction_tokens is None:
+            instruction_tokens = math.ceil(len(instructions) / Config.ESTIMATED_CHARS_PER_TOKEN)
+        free = self.max_context_length - self.reply_budget(model_id) - instruction_tokens - 300
+        return max(Config.MIN_FILE_TOKENS, free)
+
+    @staticmethod
+    def fit_to_tokens(text, room):
+        """(text, cut): text shortened until the model's tokenizer says it fits in `room` tokens.
+        Without a server to ask, it is cut by the usual estimate."""
+        cut = False
+        for _attempt in range(4):
+            tokens = kobold.count_tokens(text)
+            if tokens is None:
+                limit = room * Config.ESTIMATED_CHARS_PER_TOKEN
+                return text[:limit], cut or len(text) > limit
+            if tokens <= room:
+                return text, cut
+            text, cut = text[: int(len(text) * room / tokens * 0.97)], True
+        return text, True
+
     def _build_context_prompt(self, system_instruction, user_prompt, thinking=True):
         """Gemma 4 prompt with as much recent history as fits.
 
