@@ -31,7 +31,7 @@ COMMANDS = (
 
 KEYS = (
     ("Enter", "send"),
-    ("Ctrl+Enter", "new line"),
+    ("Shift+Enter", "new line (Ctrl+Enter too; pasted text keeps its lines)"),
     ("Tab", "complete a /command or @file"),
     ("Up / Down", "earlier messages"),
     ("Esc", "stop an answer, or clear what you typed"),

@@ -1,7 +1,7 @@
 """Read a message from the terminal.
 
 The message is typed in a framed box: a line above, the prompt, a line below and, under that, the
-status line or suggestions ("/" commands and @files). Enter sends, Ctrl+Enter adds a line, Tab takes
+status line or suggestions ("/" commands and @files). Enter sends, Shift+Enter or Ctrl+Enter adds a line (so do line breaks in pasted text), Tab takes
 the first suggestion, Up/Down bring back earlier messages and Esc clears. Typing within a row just
 echoes; anything that changes the shape of the box redraws it from its top.
 """
@@ -243,12 +243,24 @@ def read_user_input(footer="", suggest=None, on_resize=None):
     wait_for_input = kernel32.WaitForSingleObject
     wait_for_input.argtypes = [wintypes.HANDLE, wintypes.DWORD]
     wait_for_input.restype = wintypes.DWORD
+    peek_console_input = kernel32.PeekConsoleInputW
+    peek_console_input.argtypes = read_console_input.argtypes
+    peek_console_input.restype = wintypes.BOOL
+    waiting = (InputRecord * 16)()
+
+    def typing_waiting():
+        """True when another key press is already queued: the text is being pasted."""
+        count = wintypes.DWORD()
+        if not peek_console_input(input_handle, waiting, len(waiting), ctypes.byref(count)):
+            return False
+        return any(waiting[i].event_type == 0x0001 and waiting[i].key_event.key_down for i in range(count.value))
 
     if on_resize is not None and UI.drawn_width not in (None, console.size.width):
         on_resize()  # the window changed size while the last answer was being written
     box = Composer(footer, suggest, HISTORY)
     box.open()
     resize = ResizeWatch()
+    last_key = 0.0
     while True:
         if on_resize is not None:
             if resize.settled(console.size.width, UI.drawn_width, time.monotonic()):
@@ -273,17 +285,29 @@ def read_user_input(footer="", suggest=None, on_resize=None):
         if not key.key_down:
             continue
 
+        # Keys less than 15 ms apart come from a paste, not from fingers: that also catches a line
+        # break at the very end of pasted text, when nothing is queued behind it any more.
+        now = time.monotonic()
+        burst, last_key = now - last_key < 0.015, now
         control_pressed = bool(key.control_key_state & 0x000C)
+        shift_pressed = bool(key.control_key_state & 0x0010)
         code = key.virtual_key_code
-        if code == VK_RETURN:
-            if control_pressed:
+        character = key.unicode_char
+        if code == VK_RETURN or character in ("\r", "\n"):
+            # Ctrl+Enter or Shift+Enter add a line. So does a line break inside pasted text: more
+            # keys are already waiting behind it, which never happens when Enter is pressed.
+            if control_pressed or shift_pressed or burst or typing_waiting():
                 box.new_line()
                 continue
             return box.close()
         if code == VK_BACK:
             box.backspace()
         elif code == VK_TAB:
-            box.complete()
+            if burst or typing_waiting():
+                for _ in range(4):  # a tab inside pasted code: keep the indent
+                    box.type(" ")
+            else:
+                box.complete()
         elif code == VK_ESCAPE:
             box.clear()
         elif code == VK_UP:
@@ -291,6 +315,5 @@ def read_user_input(footer="", suggest=None, on_resize=None):
         elif code == VK_DOWN:
             box.newer()
         else:
-            character = key.unicode_char
             if character and character >= " " and character != "\x7f":
                 box.type(character)
