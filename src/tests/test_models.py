@@ -72,8 +72,12 @@ class ModelTierTests(unittest.TestCase):
             self.assertEqual(HyperFluxEngine().model_id, "cipher")
         prompt = self._payload("cipher", "Write a function that sorts a list.", think=False)["prompt"]
         self.assertIn("You are Cipher 1", prompt)
-        self.assertIn("Lead with the code or the fix", prompt)
-        self.assertIn("csv.DictReader", prompt)  # its own coding examples
+        self.assertIn("Start with the result in one sentence", prompt)
+        self.assertIn("never say you ran, tested or verified", prompt)
+        self.assertIn("`average.py:5` divides by", prompt)  # its own coding examples
+        thinking = self._payload("cipher", "Fix my loop", think=True)["prompt"]
+        for note in ("Goal:", "Facts:", "Cause:", "Plan:", "Check:"):
+            self.assertIn(note, thinking)
         self.assertNotIn("great wall of china", prompt)
         self.assertNotIn("You are Apex 1", prompt)
         self.assertIn("made for\ncoding", prompt)

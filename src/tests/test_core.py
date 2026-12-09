@@ -211,7 +211,7 @@ class HyperFluxCoreTests(unittest.TestCase):
         self.assertNotIn("<|think|>", prompt)
         self.assertIn("Today is ", prompt)
         self.assertIn("Examples of how to answer (examples only, not part of this conversation)", prompt)
-        self.assertIn("User: python: read a csv and add up the price column", prompt)  # Cipher 1's examples
+        self.assertIn("User: average.py crashes with ZeroDivisionError", prompt)  # Cipher 1's examples
         # A riddle still gets thinking with the toggle off (not in Cipher 1, which skips riddle checks).
         engine.model_id = "apex2"
         with patch("hyperflux.core.kobold.requests.post", return_value=FakeStreamResponse()) as post:
@@ -231,7 +231,7 @@ class HyperFluxCoreTests(unittest.TestCase):
         self.assertTrue(prompt.endswith(
             "<|turn>user\nCompare two approaches to this complex problem.<turn|>\n<|turn>model\n<|channel>thought\n"
         ))
-        self.assertIn("Think like an engineer", prompt)  # Cipher 1, the terminal's default
+        self.assertIn("Think in short working notes", prompt)  # Cipher 1, the terminal's default
         self.assertNotIn("1-3 concise sentences", prompt)
         self.assertIn("<turn|>", payload["stop_sequence"])
 
