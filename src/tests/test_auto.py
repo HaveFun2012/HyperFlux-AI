@@ -120,6 +120,27 @@ class EarlierFilesTests(unittest.TestCase):
         # a follow-up question without a new file still sees the file
         self.assertIn("aktif", engine._build_context_prompt("system", "and line 2?", thinking=False))
 
+    def test_a_server_that_was_still_loading_is_asked_its_context_before_answering(self):
+        from unittest.mock import patch
+        from hyperflux.core import kobold
+        from hyperflux.core.engine import HyperFluxEngine
+        with patch.object(kobold, "fetch_model_name", return_value=None), \
+             patch.object(kobold, "fetch_max_context", return_value=None):
+            engine = HyperFluxEngine()
+        self.assertFalse(engine.context_checked)
+        self.assertEqual(engine.max_context_length, 16384)
+        sent = {}
+
+        def fake_stream(payload, on_token):
+            sent.update(payload)
+            return "ok", "stop"
+        with patch.object(kobold, "fetch_model_name", return_value="gemma"), \
+             patch.object(kobold, "fetch_max_context", return_value=8096), \
+             patch.object(kobold, "stream_generate", fake_stream):
+            engine.query_local_llm("hello", quiet=True)
+        self.assertTrue(engine.context_checked)
+        self.assertEqual(sent["max_context_length"], 8096)
+
 
 if __name__ == "__main__":
     unittest.main()
