@@ -259,7 +259,7 @@ class LongAnswerTests(unittest.TestCase):
         waiting.print(ui.LiveTail(ui.UI.assistant_panel("", "Working...")))
         self.assertNotIn("Writing…", waiting.file.getvalue())  # nothing written yet: the star shows instead
         frames = {ui.spinner_frame(step / ui.SPINNER_FPS) for step in range(len(ui.SPINNER_FRAMES))}
-        self.assertGreater(len(frames), 3)
+        self.assertEqual(frames, {"*", "∗"})  # the star bobs: up, then centred
         self.assertFalse(set(ui.SPINNER_FRAMES) & set(ui.EMOJI_LOOKING))  # drawn as plain stars
 
     def test_new_tokens_wait_for_the_steady_refresh_instead_of_redrawing_at_once(self):

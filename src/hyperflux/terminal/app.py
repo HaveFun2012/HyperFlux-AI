@@ -263,6 +263,9 @@ def run_terminal():
             UI.show(HELP_TEXT, "")
             continue
 
+        if not engine.context_checked:
+            # The server was still loading at start: learn its memory size before sizing prompts.
+            server_ok = engine.check_server_again() or server_ok
         UI.render_user_message(user_input)
         action = describe_action(user_input)
         if action and action[0] == "Read":

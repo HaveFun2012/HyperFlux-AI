@@ -120,6 +120,15 @@ class HyperFluxEngine:
             self.max_context_length = min(self.max_context_length, server_context)
             self.context_checked = True
 
+    def check_server_again(self):
+        """If the server was still loading when HyperFlux started, ask it now for its model and how
+        much context it has (the terminal calls this before each message until it answers), or a
+        prompt sized for the default could be longer than the server holds and lose its
+        instructions. True once the server has answered."""
+        if not self.context_checked:
+            self._load_model_name()
+        return self.context_checked
+
     def _load_terminal_settings(self):
         try:
             saved = json.loads(paths.TERMINAL_SETTINGS_PATH.read_text(encoding="utf-8"))
@@ -187,8 +196,6 @@ class HyperFluxEngine:
     def file_token_room(self):
         """Tokens a file may take: the conversation memory minus the room kept for the answer,
         the instructions and a little for the wording around the file."""
-        if not getattr(self, "context_checked", True):
-            self._load_model_name()
         model_id = TERMINAL_DEFAULT_MODEL if self.model_id == AUTO_ID else self.model_id
         instructions = self.system_instruction or build_system_instruction(
             self.get_capabilities(), model_id, self.persona, self.custom_instructions)
@@ -248,10 +255,6 @@ class HyperFluxEngine:
         """
         # Whether to think (and the riddle hint) depends on what the user wrote, not on
         # instructions the app wrapped around it (a research prompt says "explain how...").
-        if not getattr(self, "context_checked", True):
-            # The server was still loading when HyperFlux started: ask now, or a prompt sized
-            # for the default could be longer than the server holds and lose its instructions.
-            self._load_model_name()
         intent = remember_as or user_prompt
         model_id = self.model_for(intent)
         self.last_model_id = model_id

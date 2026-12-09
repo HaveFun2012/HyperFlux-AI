@@ -137,6 +137,7 @@ class EarlierFilesTests(unittest.TestCase):
         with patch.object(kobold, "fetch_model_name", return_value="gemma"), \
              patch.object(kobold, "fetch_max_context", return_value=8096), \
              patch.object(kobold, "stream_generate", fake_stream):
+            self.assertTrue(engine.check_server_again())  # what the terminal does before a message
             engine.query_local_llm("hello", quiet=True)
         self.assertTrue(engine.context_checked)
         self.assertEqual(sent["max_context_length"], 8096)

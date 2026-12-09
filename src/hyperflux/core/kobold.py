@@ -3,6 +3,7 @@
 import json
 import re
 import secrets
+import time
 
 import requests
 
@@ -83,14 +84,24 @@ def fetch_max_context():
     return value if isinstance(value, int) and value > 0 else None
 
 
+_count_failed_at = None  # when counting last failed: a server that is off takes ~2 s to say so
+RETRY_COUNT_AFTER = 10.0
+
+
 def count_tokens(text):
-    """How many tokens the loaded model makes of text, or None if the server can't say."""
+    """How many tokens the loaded model makes of text, or None if the server can't say (then it
+    isn't asked again for a few seconds, so reading a file doesn't wait on a server that is off)."""
+    global _count_failed_at
+    if _count_failed_at is not None and time.monotonic() - _count_failed_at < RETRY_COUNT_AFTER:
+        return None
     try:
         response = requests.post(TOKEN_COUNT_URL, json={"prompt": text}, timeout=10)
         response.raise_for_status()
         value = response.json().get("value")
     except (requests.exceptions.RequestException, ValueError, AttributeError):
+        _count_failed_at = time.monotonic()
         return None
+    _count_failed_at = None
     return value if isinstance(value, int) and value >= 0 else None
 
 
