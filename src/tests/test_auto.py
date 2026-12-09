@@ -35,6 +35,16 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(pick_model("what was said?", has_sound=True), ("apex2", "sound attached"))
         self.assertFalse(any(pick_model(word)[0] == "cipher" for word in ("terror", "mirror", "error rate")))
 
+    def test_code_questions_skip_the_search_check_and_the_check_streams(self):
+        from hyperflux.search import research
+        self.assertEqual(research.search_need('Can you write a simple code with output of "Hello World".'), "no")
+        self.assertEqual(research.search_need("Why does main() in app.js print Hello World twice?"), "no")
+        with patch("hyperflux.core.kobold.stream_generate", return_value=("NO", "stop")) as stream, \
+                patch("hyperflux.search.research.requests.post") as post:
+            self.assertEqual(research.ask_model("system", "question"), "NO")
+        stream.assert_called_once()
+        post.assert_not_called()  # no non-streamed reply left behind for the next answer
+
     def _engine(self):
         with patch.object(HyperFluxEngine, "_load_model_name"):
             engine = HyperFluxEngine()

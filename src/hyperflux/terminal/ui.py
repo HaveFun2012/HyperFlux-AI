@@ -160,7 +160,8 @@ class UI:
         parts: list[RenderableType] = []
         working = status.startswith(("Thinking", "Generating", "Working"))
         if status:
-            parts.append(_Ticking(status) if working and not thinking else
+            # The clock keeps counting while the model reads the prompt or thinks between tokens.
+            parts.append(_Ticking(status) if working else
                          Text(status.replace("...", "…"), style="brand" if working else "dim"))
         if thinking:
             # Only the latest lines, so a long thought doesn't push the screen around.

@@ -28,6 +28,8 @@ from urllib.parse import urlparse
 import requests
 
 from hyperflux.config import Config
+from hyperflux.core import kobold
+from hyperflux.core.auto import looks_like_code
 from hyperflux.core import routing
 from hyperflux.search.providers import fetch_search_results
 from hyperflux.search.text import optimize_search_query
@@ -117,7 +119,7 @@ def search_need(question):
     if not text or len(text.split()) < 3 or _GREETING.match(low):
         return "no"
     if not routing.is_search_intent(low) and (
-        routing._CODE_WORDS.search(low) or routing._CODING_REQUEST.search(low)
+        looks_like_code(text) or routing._CODE_WORDS.search(low) or routing._CODING_REQUEST.search(low)
         or any(token in low for token in ("{", "}", "```"))
     ):
         return "no"  # coding help
@@ -185,7 +187,11 @@ def _gemma_prompt(system, user):
 
 
 def ask_model(system, user, max_length=80, temperature=0.2):
-    """One short, non-streamed answer from the local model."""
+    """One short answer from the local model.
+
+    Streamed, even though nothing is shown: a reply KoboldCpp generated without streaming could
+    turn up at the start of the next streamed answer (seen once as a stray "NO" in the terminal).
+    """
     payload = {
         "genkey": "HFXP" + secrets.token_hex(6),
         "prompt": _gemma_prompt(system, user),
@@ -196,6 +202,9 @@ def ask_model(system, user, max_length=80, temperature=0.2):
         "rep_pen": 1.05,
         "stop_sequence": ["<turn|>", "<|turn>"],
     }
+    text, _finish = kobold.stream_generate(payload, lambda _token: None)
+    if text is not None:
+        return text
     response = requests.post(Config.KOBOLD_API_URL, json=payload, timeout=(10, 120))
     response.raise_for_status()
     results = response.json().get("results") or [{}]
