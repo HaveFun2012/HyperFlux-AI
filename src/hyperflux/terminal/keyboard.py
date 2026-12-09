@@ -1,8 +1,9 @@
-"""Read a message from the terminal (Enter sends, Ctrl+Enter adds a new line on Windows).
+"""Read a message from the terminal.
 
-The message is typed inside a framed box: a line above, the prompt, a line below and a status line
-under that. Typing within a row just echoes; anything that changes the shape of the box (a wrap, a
-new line, deleting back over one) redraws the whole box from its top.
+The message is typed in a framed box: a line above, the prompt, a line below and, under that, the
+status line or suggestions ("/" commands and @files). Enter sends, Ctrl+Enter adds a line, Tab takes
+the first suggestion, Up/Down bring back earlier messages and Esc clears. Typing within a row just
+echoes; anything that changes the shape of the box redraws it from its top.
 """
 
 import ctypes
@@ -11,6 +12,11 @@ import sys
 from ctypes import wintypes
 
 from hyperflux.terminal.ui import CONTINUATION, PROMPT, UI, console
+
+VK_RETURN, VK_BACK, VK_TAB, VK_ESCAPE, VK_UP, VK_DOWN = 0x0D, 0x08, 0x09, 0x1B, 0x26, 0x28
+PICKED = "\x1b[38;2;103;232;249m"
+OTHER = "\x1b[38;2;148;163;184m"
+HISTORY = []  # sent messages, this session
 
 
 def _read_simple_line(footer=""):
@@ -28,11 +34,18 @@ def rows_for(text, width):
 
 
 class Composer:
-    """The input box's text and where the cursor is, in screen rows below the box's top line."""
+    """The input box's text and where the cursor is, in screen rows below the box's top line.
 
-    def __init__(self, footer):
+    suggest(text) -> [(label, completed_text)]: what Tab would complete to, first one picked.
+    """
+
+    def __init__(self, footer, suggest=None, history=None):
         self.lines = [""]
         self.footer = footer
+        self.suggest = suggest
+        self.history = history if history is not None else []
+        self.history_index = len(self.history)
+        self.suggestions = []
         self.cursor_row = 1  # the top line is row 0
 
     @property
@@ -55,21 +68,44 @@ class Composer:
         above = sum(rows_for(self.full(i), self.width) for i in range(last))
         return 1 + above + len(self.full(last)) // self.width
 
+    def _below(self):
+        """The suggestion lines to draw under the box, or None for the status line."""
+        if not self.suggestions:
+            return None
+        lines = []
+        for index, (label, _completed) in enumerate(self.suggestions[:6]):
+            lines.append(("  ❯ " + label, PICKED) if index == 0 else ("    " + label, OTHER))
+        if len(self.suggestions) > 6:
+            lines.append((f"    …and {len(self.suggestions) - 6} more", OTHER))
+        lines.append(("  Tab to complete", OTHER))
+        return lines
+
+    def _refresh_suggestions(self, redraw_below=True):
+        before = bool(self.suggestions)
+        self.suggestions = self.suggest(self.text()) if self.suggest else []
+        if redraw_below and (before or self.suggestions):
+            UI.draw_below(self.tail(), self._below())
+
     def open(self):
         UI.show_composer(self.footer)
         self.cursor_row = 1
 
     def redraw(self):
+        self._refresh_suggestions(redraw_below=False)
         console.file.write((f"\x1b[{self.cursor_row}A" if self.cursor_row else "") + "\r\x1b[J")
         console.file.write("\x1b[38;2;75;85;99m" + UI.rule()[: self.width] + "\x1b[0m\r\n")
         for index in range(len(self.lines)):
             full = self.full(index)
             prefix = PROMPT if index == 0 else CONTINUATION
-            console.file.write("\x1b[38;2;103;232;249m" + prefix + "\x1b[0m" + full[len(prefix):])
+            console.file.write(PICKED + prefix + "\x1b[0m" + full[len(prefix):])
             if len(full) % self.width == 0 or index < len(self.lines) - 1:
                 console.file.write("\r\n")
-        UI.draw_below(self.tail())
+        UI.draw_below(self.tail(), self._below())
         self.cursor_row = self._measure()
+
+    def set_text(self, text):
+        self.lines = text.split("\n") or [""]
+        self.redraw()
 
     def type(self, character):
         self.lines[-1] += character
@@ -77,10 +113,12 @@ class Composer:
         if len(self.full(len(self.lines) - 1)) % self.width == 0:
             # the row is full: move on to the next one and redraw the bottom of the box below it
             console.file.write("\r\n")
-            UI.draw_below("")
             self.cursor_row += 1
+            self._refresh_suggestions(redraw_below=False)
+            UI.draw_below("", self._below())
         else:
             console.file.flush()
+            self._refresh_suggestions()
 
     def new_line(self):
         self.lines.append("")
@@ -93,18 +131,44 @@ class Composer:
             if before % self.width > 1:
                 console.file.write("\b \b")
                 console.file.flush()
+                self._refresh_suggestions()
             else:
                 self.redraw()
         elif len(self.lines) > 1:
             self.lines.pop()
             self.redraw()
 
+    def complete(self):
+        """Tab: take the picked suggestion."""
+        if self.suggestions:
+            self.set_text(self.suggestions[0][1])
+
+    def clear(self):
+        """Esc: empty the box."""
+        if self.text():
+            self.history_index = len(self.history)
+            self.set_text("")
+
+    def older(self):
+        if self.history and self.history_index > 0:
+            self.history_index -= 1
+            self.set_text(self.history[self.history_index])
+
+    def newer(self):
+        if self.history_index < len(self.history):
+            self.history_index += 1
+            self.set_text(self.history[self.history_index] if self.history_index < len(self.history) else "")
+
     def close(self):
         """Wipe the box; the caller prints the sent message in its place."""
         UI.close_composer(self.cursor_row)
+        text = self.text()
+        if text.strip() and (not self.history or self.history[-1] != text):
+            self.history.append(text)
+        return text
 
 
-def read_user_input(footer=""):
+def read_user_input(footer="", suggest=None):
     if os.name != "nt" or not sys.stdin.isatty():
         return _read_simple_line(footer)
 
@@ -148,7 +212,7 @@ def read_user_input(footer=""):
     if not get_console_mode(input_handle, ctypes.byref(console_mode)):
         return _read_simple_line(footer)
 
-    box = Composer(footer)
+    box = Composer(footer, suggest, HISTORY)
     box.open()
     while True:
         record = InputRecord()
@@ -165,18 +229,23 @@ def read_user_input(footer=""):
             continue
 
         control_pressed = bool(key.control_key_state & 0x000C)
-        if key.virtual_key_code == 0x0D:
+        code = key.virtual_key_code
+        if code == VK_RETURN:
             if control_pressed:
                 box.new_line()
-            else:
-                box.close()
-                return box.text()
-            continue
-
-        if key.virtual_key_code == 0x08:
+                continue
+            return box.close()
+        if code == VK_BACK:
             box.backspace()
-            continue
-
-        character = key.unicode_char
-        if character and character >= " " and character != "\x7f":
-            box.type(character)
+        elif code == VK_TAB:
+            box.complete()
+        elif code == VK_ESCAPE:
+            box.clear()
+        elif code == VK_UP:
+            box.older()
+        elif code == VK_DOWN:
+            box.newer()
+        else:
+            character = key.unicode_char
+            if character and character >= " " and character != "\x7f":
+                box.type(character)

@@ -1,0 +1,61 @@
+"""Every terminal command and key in one place: /help, the "/" menu and Tab completion all use it."""
+
+from hyperflux.config import Config
+
+GROUPS = ("Files", "Chat", "Model", "Session")
+
+# (command, arguments, what it does, group)
+COMMANDS = (
+    ("/read", "<path> [question]", "Read a text file you name and ask about it", "Files"),
+    ("/files", "[folder]", "List what is in a folder", "Files"),
+    ("/folder", "[path]", "Set the folder that short paths and @files start from", "Files"),
+    ("/search", "<question>", "Search the web and answer from the results", "Chat"),
+    ("/thinking", "", "Show the thinking behind the last answer", "Chat"),
+    ("/export", "", "Save this chat as Markdown in Documents\\HyperFlux exports", "Chat"),
+    ("/model", "flash|apex|apex2|horizon", "Switch mode: Flash 1, Apex 1, Apex 2, Horizon 1", "Model"),
+    ("/think", "on|off", "Turn thinking on or off (Apex 1 and Apex 2)", "Model"),
+    ("/persona", "default|tutor|coder|concise|friendly", "Change HyperFlux's style", "Model"),
+    ("/temp", "<0-2>", "Set the temperature", "Model"),
+    ("/length", f"<1-{Config.MAX_MAX_LENGTH}>", "Set the longest answer, in tokens", "Model"),
+    ("/instructions", "<text>|clear", "Tell HyperFlux about yourself (kept between sessions)", "Session"),
+    ("/sys", "", "Model, memory and speed status", "Session"),
+    ("/clear", "", "Start a new conversation", "Session"),
+    ("/help", "", "Show this help", "Session"),
+    ("/exit", "", "Quit", "Session"),
+)
+
+KEYS = (
+    ("Enter", "send"),
+    ("Ctrl+Enter", "new line"),
+    ("Tab", "complete a /command or @file"),
+    ("Up / Down", "earlier messages"),
+    ("Esc", "stop an answer, or clear what you typed"),
+    ("@name", "read a file into your message, e.g. explain @notes.txt"),
+)
+
+
+def matching_commands(typed):
+    """Commands starting with what was typed (a "/" and no space yet)."""
+    word = typed.strip().lower()
+    if not word.startswith("/") or " " in typed.strip():
+        return []
+    return [entry for entry in COMMANDS if entry[0].startswith(word)]
+
+
+def help_text():
+    """Rich markup for /help, grouped, with the keys and the safety note at the end."""
+    lines = []
+    for group in GROUPS:
+        lines.append(f"[bold]{group}[/bold]")
+        for command, arguments, description, entry_group in COMMANDS:
+            if entry_group == group:
+                usage = f"{command} {arguments}".strip()
+                lines.append(f"  [user]{usage:<44}[/user] [dim]{description}[/dim]")
+        lines.append("")
+    lines.append("[bold]Keys[/bold]")
+    for key, description in KEYS:
+        lines.append(f"  [user]{key:<12}[/user] [dim]{description}[/dim]")
+    lines.append("")
+    lines.append("[dim]HyperFlux only reads. It never runs commands or changes files: it suggests commands for you "
+                 "to check and run yourself.[/dim]")
+    return "\n".join(lines)

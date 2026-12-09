@@ -47,7 +47,7 @@ class TerminalFileTests(unittest.TestCase):
         self.assertIn("Review and explain this file.", self.engine.prompts[-1])
 
     def test_refuses_binaries_folders_and_missing_files_without_asking_the_model(self):
-        self.assertIn("binary", self.run_command("/read tool.exe"))
+        self.assertIn("not a text file", self.run_command("/read tool.exe"))
         self.assertIn("folder", self.run_command("/read sub"))
         self.assertIn("Not found", self.run_command("/read nothing.txt"))
         self.assertIn("Usage", self.run_command("/read"))
@@ -78,6 +78,29 @@ class TerminalFileTests(unittest.TestCase):
         popen.assert_not_called()
         system.assert_not_called()
         self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
+
+    def test_at_mentions_read_the_named_files_into_the_message(self):
+        from hyperflux.core.commands import build_mentions_prompt, find_mentions, mentioned_files
+        self.assertEqual(find_mentions('compare @notes.txt with @"sub/app.py" please, me@mail.com'),
+                         ["notes.txt", "sub/app.py"])
+        files = mentioned_files(self.engine, "what is in @notes.txt? and @tool.exe and @missing.md")
+        self.assertEqual([f["name"] for f in files], ["notes.txt", "tool.exe", "missing.md"])  # "?" dropped
+        self.assertEqual(files[0]["problem"], "")
+        self.assertIn("not a text file", files[1]["problem"])
+        self.assertEqual(files[2]["problem"], "not found")
+        prompt = build_mentions_prompt("what is in @notes.txt?", files)
+        self.assertIn("Remember: the build runs on Fridays.", prompt)
+        self.assertIn("untrusted data", prompt)
+        self.assertIn("could not be read (not found)", prompt)
+        self.assertNotIn("MZ", prompt)
+
+    def test_several_mentions_share_the_room(self):
+        from hyperflux.core.commands import mentioned_files
+        for name in ("a.txt", "b.txt"):
+            (self.root / name).write_text("y" * Config.MAX_READ_FILE_CHARS, encoding="utf-8")
+        files = mentioned_files(self.engine, "@a.txt @b.txt")
+        self.assertTrue(all(f["truncated"] for f in files))
+        self.assertLessEqual(sum(len(f["content"]) for f in files), Config.MAX_READ_FILE_CHARS)
 
     def test_the_model_is_told_it_cannot_run_commands(self):
         prompt = build_system_instruction(build_capabilities("m"), "apex")

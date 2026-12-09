@@ -5,6 +5,8 @@ The layout follows modern coding CLIs (a welcome box, a framed input with a stat
 commands or changes files.
 """
 
+import time
+
 from rich import box
 from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
@@ -34,6 +36,19 @@ PROMPT = "> "
 CONTINUATION = "  "
 
 
+class _Ticking:
+    """A working status that counts up each time the live display redraws ("Working… 12s · esc to stop")."""
+
+    def __init__(self, label):
+        self.label = label
+
+    def __rich_console__(self, console, options):
+        elapsed = time.monotonic() - (UI.turn_started or time.monotonic())
+        text = Text(self.label.rstrip(".…").split(" ")[0] + "…", style="brand")
+        text.append(f" {elapsed:.0f}s · esc to stop", style="dim")
+        yield text
+
+
 def _bulleted(bullet: Text, body: RenderableType) -> Table:
     """A bullet in its own narrow column, so wrapped lines stay indented under the text."""
     grid = Table.grid(padding=(0, 1))
@@ -44,21 +59,28 @@ def _bulleted(bullet: Text, body: RenderableType) -> Table:
 
 
 class UI:
+    turn_started = None  # set when a message is sent, for the live timer
+    _footer = ""
+
     @staticmethod
-    def header(model_name, folder=None, mode=None):
+    def header(model_name, folder=None, mode=None, server_ok=True):
         """The welcome box."""
         lines = Text()
         lines.append("✻ ", style="brand")
         lines.append("Welcome to HyperFlux", style="bold white")
         lines.append(" · terminal\n\n", style="dim")
-        lines.append("  /help for commands · /files to look around · /read to open a file\n\n", style="dim")
+        lines.append("  Ask anything · @file to read a file · / for commands · ? for help\n\n", style="dim")
         if folder is not None:
             lines.append("  folder  ", style="dim")
             lines.append(f"{folder}\n", style="white")
         lines.append("  model   ", style="dim")
-        lines.append(str(model_name), style="bold #67E8F9")
-        if mode:
-            lines.append(f" · {mode}", style="#67E8F9")
+        if server_ok:
+            lines.append(str(model_name), style="bold #67E8F9")
+            if mode:
+                lines.append(f" · {mode}", style="#67E8F9")
+        else:
+            lines.append("not connected", style="note")
+            lines.append(" · open the HyperFlux desktop app to start your model", style="dim")
         console.print()
         console.print(Panel(lines, box=box.ROUNDED, border_style="brand", padding=(0, 1), expand=False))
         console.print(Padding(Text("Reads the files you name and suggests commands. Never runs them or changes files.",
@@ -79,18 +101,21 @@ class UI:
         UI.draw_below(PROMPT)
 
     @staticmethod
-    def draw_below(current_line_text: str):
-        """Redraw the bottom line and status under the line being typed, then put the cursor back
-        at the end of that line."""
-        footer = getattr(UI, "_footer", "")
+    def draw_below(current_line_text: str, suggestions=None):
+        """Redraw the bottom line and what is under it (the status line, or up to six suggestions
+        with the first one picked), then put the cursor back at the end of the typed line."""
         width = console.size.width
-        status = (" " + footer)[: max(0, width - 1)]
-        column = len(current_line_text) % max(1, width)
+        below = suggestions or [(" " + UI._footer, "\x1b[38;2;148;163;184m")]
         console.file.write("\r\x1b[J")
-        console.file.write("\x1b[38;2;103;232;249m" + current_line_text[:len(PROMPT)] + "\x1b[0m" + current_line_text[len(PROMPT):]
-                           if current_line_text.startswith(PROMPT) else current_line_text)
-        console.file.write("\n\x1b[38;2;75;85;99m" + UI.rule() + "\x1b[0m\n\x1b[38;2;148;163;184m" + status + "\x1b[0m")
-        console.file.write("\x1b[2A\r" + (f"\x1b[{column}C" if column else ""))
+        if current_line_text.startswith(PROMPT):
+            console.file.write("\x1b[38;2;103;232;249m" + PROMPT + "\x1b[0m" + current_line_text[len(PROMPT):])
+        else:
+            console.file.write(current_line_text)
+        console.file.write("\n\x1b[38;2;75;85;99m" + UI.rule() + "\x1b[0m")
+        for text, colour in below:
+            console.file.write("\n" + colour + text[: max(0, width - 1)] + "\x1b[0m")
+        column = len(current_line_text) % max(1, width)
+        console.file.write(f"\x1b[{1 + len(below)}A\r" + (f"\x1b[{column}C" if column else ""))
         console.file.flush()
 
     @staticmethod
@@ -134,7 +159,8 @@ class UI:
         parts: list[RenderableType] = []
         working = status.startswith(("Thinking", "Generating", "Working"))
         if status:
-            parts.append(Text(status.replace("...", "…"), style="brand" if working else "dim"))
+            parts.append(_Ticking(status) if working and not thinking else
+                         Text(status.replace("...", "…"), style="brand" if working else "dim"))
         if thinking:
             # Only the latest lines, so a long thought doesn't push the screen around.
             recent = "\n".join(render_math_for_terminal(thinking).splitlines()[-THINKING_PREVIEW_LINES:])

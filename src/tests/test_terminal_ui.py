@@ -9,7 +9,8 @@ from unittest.mock import patch
 from rich.console import Console
 
 from hyperflux.terminal import keyboard, ui
-from hyperflux.terminal.app import describe_action, footer_text
+from hyperflux.terminal.app import describe_action, footer_text, suggestions
+from hyperflux.terminal.catalog import COMMANDS, help_text
 
 
 class ActionTests(unittest.TestCase):
@@ -24,11 +25,59 @@ class ActionTests(unittest.TestCase):
 
     def test_status_line_shows_mode_thinking_and_folder(self):
         engine = SimpleNamespace(model_id="apex", thinking_enabled=True, read_folder=Path("C:/Work"))
-        self.assertEqual(footer_text(engine), f"? /help · Apex 1 · think on · {Path('C:/Work')}")
+        engine.last_context_tokens, engine.max_context_length, engine.last_generation_tps = None, 8096, None
+        self.assertEqual(footer_text(engine), f"? for help · Apex 1 · think on · {Path('C:/Work')}")
+        engine.last_context_tokens, engine.last_generation_tps = 2024, 6.34
+        self.assertIn("memory 25% · 6.3 tok/s", footer_text(engine))
+        engine.read_folder = Path("C:/" + "very-long-folder-name/" * 6)
+        short = footer_text(engine, width=80)
+        self.assertLessEqual(len(short), 80)
+        self.assertIn("…", short)
         engine.model_id = "horizon"
         self.assertIn("always thinks", footer_text(engine))
         engine.model_id = "flash"
         self.assertIn("no thinking", footer_text(engine))
+
+
+class SuggestionTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        root = Path(self.folder.name)
+        (root / "notes.txt").write_text("x", encoding="utf-8")
+        (root / "My Docs").mkdir()
+        (root / "My Docs" / "plan.md").write_text("x", encoding="utf-8")
+        (root / "src").mkdir()
+        self.engine = SimpleNamespace(read_folder=root)
+
+    def test_slash_shows_matching_commands_and_tab_adds_a_space(self):
+        found = suggestions(self.engine, "/fi")
+        self.assertEqual([completed for _label, completed in found], ["/files "])
+        self.assertEqual(len(suggestions(self.engine, "/")), len(COMMANDS))
+        self.assertEqual(suggestions(self.engine, "/clear")[0][1], "/clear")  # no arguments: no space
+        self.assertEqual(suggestions(self.engine, "hello /fi"), [])
+
+    def test_at_completes_file_names_folders_first(self):
+        found = suggestions(self.engine, "explain @")
+        self.assertEqual([label for label, _ in found], ["My Docs/", "src/", "notes.txt"])
+        self.assertEqual(suggestions(self.engine, "explain @no")[0][1], "explain @notes.txt")
+        self.assertEqual(suggestions(self.engine, "read @My")[0][1], 'read @"My Docs/')  # spaces get a quote
+        self.assertEqual(suggestions(self.engine, 'read @"My Docs/p')[0][1], 'read @"My Docs/plan.md')
+        self.assertEqual(suggestions(self.engine, "mail me@exa"), [])  # not a mention
+
+    def test_paths_complete_after_read_files_and_folder(self):
+        self.assertEqual(suggestions(self.engine, "/read no")[0][1], "/read notes.txt")
+        self.assertEqual(suggestions(self.engine, "/folder s")[0][1], "/folder src/")
+        self.assertEqual(suggestions(self.engine, "/read nothing-here"), [])
+
+    def test_help_is_grouped_and_lists_every_command(self):
+        text = help_text()
+        for group in ("Files", "Chat", "Model", "Session", "Keys"):
+            self.assertIn(f"[bold]{group}[/bold]", text)
+        for command, *_rest in COMMANDS:
+            self.assertIn(command, text)
+        self.assertIn("never runs commands", text)
 
 
 class ComposerTests(unittest.TestCase):
@@ -80,6 +129,37 @@ class ComposerTests(unittest.TestCase):
         self.box.new_line()
         self.box.close()
         self.assertTrue(self.screen.getvalue().endswith("\x1b[2A\r\x1b[J"))
+
+    def test_tab_takes_the_first_suggestion(self):
+        self.box.suggest = lambda text: [("files", "/files ")] if text == "/fi" else []
+        self.type("/fi")
+        self.assertEqual(len(self.box.suggestions), 1)
+        self.box.complete()
+        self.assertEqual(self.box.text(), "/files ")
+        self.assertEqual(self.box.suggestions, [])
+
+    def test_up_and_down_walk_the_history_and_esc_clears(self):
+        self.box.history = ["first", "second\nline"]
+        self.box.history_index = 2
+        self.box.older()
+        self.assertEqual(self.box.text(), "second\nline")
+        self.assertEqual(self.box.cursor_row, 2)
+        self.box.older()
+        self.assertEqual(self.box.text(), "first")
+        self.box.older()  # nothing older
+        self.assertEqual(self.box.text(), "first")
+        self.box.newer()
+        self.box.newer()
+        self.assertEqual(self.box.text(), "")
+        self.type("draft")
+        self.box.clear()
+        self.assertEqual(self.box.text(), "")
+
+    def test_sending_remembers_the_message_once(self):
+        self.box.history = []
+        self.type("hello")
+        self.assertEqual(self.box.close(), "hello")
+        self.assertEqual(self.box.history, ["hello"])
 
     def test_rows(self):
         self.assertEqual(keyboard.rows_for("> hi", 20), 1)
