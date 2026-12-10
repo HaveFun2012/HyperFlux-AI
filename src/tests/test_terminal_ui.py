@@ -225,6 +225,40 @@ class PathWithSpacesTests(unittest.TestCase):
             self.assertIsNone(split_path_argument(engine, "   "))
 
 
+class TimelineTests(unittest.TestCase):
+    def setUp(self):
+        self.saved = ui.UI.log
+        ui.UI.log = []
+        self.screen = Console(file=io.StringIO(), width=70, force_terminal=True, color_system=None,
+                              theme=ui.custom_theme)
+
+    def tearDown(self):
+        ui.UI.log = self.saved
+
+    def test_a_turn_is_steps_on_a_line_with_an_in_out_box_for_a_read(self):
+        with patch.object(ui, "console", self.screen):
+            ui.UI.render_user_message("/explain app.py")
+            ui.UI.render_action("Read", "C:\\Work\\app.py", "87 lines")
+            self.screen.print(ui.UI.assistant_panel("It adds two numbers.", "Thought for 6s"))
+        lines = self.screen.file.getvalue().splitlines()
+        self.assertIn("/explain app.py", lines[1])                        # the message, in its box
+        read = next(i for i, line in enumerate(lines) if line.startswith("● Read  app.py"))
+        self.assertIn("IN   C:\\Work\\app.py", lines[read + 2])
+        self.assertIn("OUT  87 lines", lines[read + 3])
+        self.assertTrue(all(line.startswith("│") for line in lines[read + 1:read + 6]))  # the line runs on
+        self.assertIn("● Thought for 6s", lines)
+        answer = next(line for line in lines if "It adds two numbers." in line)
+        self.assertTrue(answer.startswith("● "))
+        self.assertFalse(lines[-1].startswith("│"))                     # nothing after the answer
+
+    def test_thinking_shows_a_turning_star_and_the_latest_thoughts(self):
+        self.screen.print(ui.UI.assistant_panel("", "Thinking... 3s", "Goal: explain.\nFacts: 87 lines"))
+        output = self.screen.file.getvalue()
+        self.assertIn("Thinking…", output)
+        self.assertNotIn("Thinking...…", output)
+        self.assertIn("Facts: 87 lines", output)
+
+
 class LongAnswerTests(unittest.TestCase):
     ANSWER = "\n\n".join(f"part {number}." for number in range(1, 41))
 

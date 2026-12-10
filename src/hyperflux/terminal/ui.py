@@ -6,6 +6,7 @@ commands or changes files.
 """
 
 import time
+from pathlib import Path
 
 from rich import box
 from rich.console import Console, Group, RenderableType
@@ -46,7 +47,7 @@ class _Ticking:
 
     def __rich_console__(self, console, options):
         elapsed = time.monotonic() - (UI.turn_started or time.monotonic())
-        text = Text(self.label.rstrip(".…").split(" ")[0] + "…", style="brand")
+        text = Text(self.label.split(" ")[0].rstrip(".…") + "…", style="brand")
         text.append(f" {elapsed:.0f}s · esc to stop", style="dim")
         yield text
 
@@ -144,6 +145,50 @@ class TailLive(Live):
         super().stop()
         if was_running and self.latest is not None:
             self.console.print(self.latest)
+
+
+RAIL = "│"
+
+
+class _Step:
+    """One step of a turn on a timeline: a dot, then the step; while more steps follow, a line
+    runs down from the dot past the step's text to the next dot.
+
+        ● Thought for 6s
+        │
+        ● Read  app.py
+        │ ╭───────────────────╮
+        │ │ IN   app.py       │
+        │ │ OUT  87 lines     │
+        │ ╰───────────────────╯
+        │
+        ● The answer…
+    """
+
+    def __init__(self, bullet, body, rail=True):
+        self.bullet, self.body, self.rail = bullet, body, rail
+
+    def __rich_console__(self, console, options):
+        width = max(4, options.max_width - 2)
+        bullet = console.render_lines(self.bullet, options.update(width=1, height=None), pad=False)[0]
+        lines = console.render_lines(self.body, options.update(width=width, height=None), pad=False)
+        rail = Segment(RAIL + " ", console.get_style("frame")) if self.rail else Segment("  ")
+        for index, line in enumerate(lines or [[]]):
+            yield Segments(([*bullet, Segment(" ")] if index == 0 else [rail]) + list(line))
+            yield Segment.line()
+        if self.rail:
+            yield Segment(RAIL, console.get_style("frame"))
+            yield Segment.line()
+
+
+def _in_out(rows):
+    """The small "IN / OUT" box under a step, like a coding CLI shows a tool call."""
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="dim", no_wrap=True)
+    grid.add_column(ratio=1)
+    for label, value in rows:
+        grid.add_row(label, value)
+    return Panel(grid, box=box.ROUNDED, border_style="frame", padding=(0, 1), expand=True)
 
 
 def _bulleted(bullet: Text, body: RenderableType) -> Table:
@@ -265,18 +310,25 @@ class UI:
     # ----- conversation -----------------------------------------------------------------------
     @staticmethod
     def render_user_message(text: str):
-        message = Text(PROMPT, style="dim")
-        message.append(text.replace("\n", "\n" + CONTINUATION), style="#CBD5E1")
-        UI.show(message, "")
+        """What you sent, in a rounded box above the steps that answer it."""
+        UI.show(Panel(Text(text, style="#E2E8F0"), box=box.ROUNDED, border_style="frame",
+                      padding=(0, 1), expand=True), "")
 
     @staticmethod
-    def render_action(name: str, target: str, result: str = "read only"):
-        """A line saying what HyperFlux looked at, like "● Read(app.py)" / "⎿ read only"."""
-        line = Text()
-        line.append(name, style="bold white")
-        line.append(f"({target})" if target else "", style="white")
-        UI.show(_bulleted(Text("●", style="success"), line),
-                Padding(_bulleted(Text("⎿", style="dim"), Text(result, style="dim")), (0, 0, 0, 2)), "")
+    def render_action(name: str, target: str, result: str = "read only", detail: str = ""):
+        """A step saying what HyperFlux looked at: "● Read  app.py" with an IN / OUT box, like
+        a coding CLI shows a tool call. Auto (no box) only says which model it picked, and why."""
+        head = Text()
+        head.append(name, style="bold white")
+        if name == "Auto":
+            head.append(f"  {target}", style="#67E8F9")
+            head.append(f"  {result}", style="dim")
+            UI.show(_Step(Text("●", style="success"), head))
+            return
+        if target:
+            head.append(f"  {Path(target).name if name == 'Read' else target}", style="dim")
+        UI.show(_Step(Text("●", style="success"),
+                      Group(head, _in_out([("IN", Text(detail or target or name)), ("OUT", Text(result, style="dim"))]))))
 
     @staticmethod
     def render_note(text: str):
@@ -286,26 +338,26 @@ class UI:
     def assistant_panel(text: str, status: str = "", thinking: str = ""):
         """The assistant turn while it streams and when it is done. `thinking` is shown dimmed
         while the model thinks; once the answer starts, callers pass a short "Thought for Ns"."""
-        parts: list[RenderableType] = []
-        working = status.startswith(("Thinking", "Generating", "Working"))
-        if status:
-            # The clock keeps counting while the model reads the prompt or thinks between tokens.
-            parts.append(_Ticking(status) if working else
-                         Text(status.replace("...", "…"), style="brand" if working else "dim"))
-        if thinking:
-            # Only the latest lines, so a long thought doesn't push the screen around.
-            recent = "\n".join(render_math_for_terminal(thinking).splitlines()[-THINKING_PREVIEW_LINES:])
-            parts.append(Padding(Text(recent, style="italic #94A3B8"), (0, 0, 0, 2)))
-        if text:
-            # The terminal can't draw LaTeX, so show maths as plain symbols (3/4 × 2).
-            parts.append(Markdown(render_math_for_terminal(text), code_theme="monokai"))
-        if not parts:
-            parts.append(Text("Working…", style="brand"))
-            working = True
-        # A turning star while it works, "●" once the answer is there.
-        bullet = _Spinner() if working and not text else Text("●", style="brand")
-        panel = _bulleted(bullet, Group(*parts))
-        panel.hyperflux_working = working and not text  # LiveTail adds "Writing…" only after this
+        working = status.startswith(("Thinking", "Generating", "Working")) or not (status or text)
+        if working and not text:
+            # The clock keeps counting while the model reads the prompt or thinks between tokens;
+            # the star turns. Only the latest thought lines, so the screen doesn't jump around.
+            parts: list[RenderableType] = [_Ticking(status or "Working...")]
+            if thinking:
+                recent = "\n".join(render_math_for_terminal(thinking).splitlines()[-THINKING_PREVIEW_LINES:])
+                parts.append(Text(recent, style="italic #94A3B8"))
+            panel = Group(_Step(_Spinner(), Group(*parts), rail=False))
+            panel.hyperflux_working = True  # LiveTail adds "Writing…" only once the answer starts
+            return panel
+        steps = []
+        if status:  # "Thought for 6s": a step of its own, folded away like in coding CLIs
+            steps.append(_Step(Text("●", style="dim"), Text(status.replace("...", "…"), style="dim")))
+        # The terminal can't draw LaTeX, so show maths as plain symbols (3/4 × 2).
+        steps.append(_Step(Text("●", style="brand"),
+                           Markdown(render_math_for_terminal(text), code_theme="monokai") if text else Text(""),
+                           rail=False))
+        panel = Group(*steps)
+        panel.hyperflux_working = False
         return panel
 
     @staticmethod
@@ -314,4 +366,4 @@ class UI:
 
     @staticmethod
     def render_error(text):
-        UI.show(_bulleted(Text("●", style="error"), Text(text, style="error")), "")
+        UI.show(_Step(Text("●", style="error"), Text(text, style="error"), rail=False), "")
