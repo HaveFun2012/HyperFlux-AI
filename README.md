@@ -17,7 +17,7 @@ HyperFlux AI is a local Windows assistant built around a GGUF model served by Ko
 
 **Cipher 1 answers and thinks like a terminal coding assistant.** An answer starts with the result in one sentence, naming code exactly (`average.py:5`, `parse_date()`), then shows the whole changed function, at most three short bullets on what changed, and the command to check it with what it should print. It never claims to have run or tested anything. With **Think** on, the other models reason like careful generalists and check riddles for traps; Cipher 1 writes short working notes instead (Goal, Facts, Cause, Plan, Check), tracing the new code with a normal input and an edge case before it answers.
 
-**Old models.** A model that a newer one replaced still works, but is listed apart: under **Old models** at the bottom of the desktop model menu (folded unless you're using one), and at the end of `/model` in the terminal.
+**Old models.** A model that a newer one replaced still works, but is listed apart: under **Old models** at the bottom of the HyperFlux list in the desktop model menu (folded unless you're using one; the local model files are listed beside it, on the right), and at the end of `/model` in the terminal.
 
 | Old model | Replaced by | Notes |
 | :--- | :--- | :--- |
