@@ -57,9 +57,11 @@ class HyperFluxEngine:
         self.local_brain = {}
         self.chat_history = []
         self.response_rendered_live = False
-        # The terminal's folder for /read and /files with a short path. Reading only: HyperFlux
-        # never runs commands or changes files.
+        # The terminal's folder for /read and /files with a short path. HyperFlux never runs
+        # commands; it changes a file only when the user approves a change (see core/edits.py).
         self.read_folder = Path.home()
+        self.opened_files = {}  # files read into this chat: full path -> fingerprint
+        self.edit_history = []  # approved changes, newest last, for /undo
         self.temperature = Config.DEFAULT_TEMPERATURE
         self.max_length = Config.DEFAULT_MAX_LENGTH
         self.max_context_length = Config.MAX_CONTEXT_LENGTH

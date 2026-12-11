@@ -1,7 +1,8 @@
 """Terminal chat loop.
 
 Looks and feels like a modern coding CLI (a "/" command menu, @file mentions, history, Esc to stop),
-but HyperFlux only reads: it never runs commands or creates, changes or deletes files.
+but HyperFlux never runs commands or creates or deletes files. It changes a file only when the
+model proposes a change, HyperFlux shows it as a diff, and the user presses y (core/edits.py).
 """
 
 import ctypes
@@ -16,7 +17,7 @@ import requests
 from rich.text import Text
 
 from hyperflux.config import Config
-from hyperflux.core import kobold
+from hyperflux.core import edits, kobold
 from hyperflux.core.commands import (
     _resolve,
     build_mentions_prompt,
@@ -29,7 +30,7 @@ from hyperflux.core.engine import HyperFluxEngine, _thought_label
 from hyperflux.core.models import get_model
 from hyperflux.search.bridge import search_bridge_is_running, start_search_bridge
 from hyperflux.terminal.catalog import help_text, matching_commands
-from hyperflux.terminal.keyboard import read_user_input
+from hyperflux.terminal.keyboard import ask_yes_no, read_user_input
 from hyperflux.terminal.ui import UI, console
 
 HELP_TEXT = help_text()
@@ -198,6 +199,23 @@ def _answer_with_mentions(engine, user_input):
     return engine.query_local_llm(build_mentions_prompt(user_input, files), remember_as=user_input)
 
 
+def offer_changes(engine, answer, ask=ask_yes_no):
+    """Show each change the answer proposes and make it only if the user says yes."""
+    for proposal in edits.find_proposals(engine, answer):
+        if proposal.problem:
+            UI.render_note(f"Not changed: {proposal.path.name}: {proposal.problem}.")
+            continue
+        UI.render_edit(proposal)
+        if ask(f"Change {proposal.path.name}?"):
+            note = edits.apply(engine, proposal)
+        else:
+            note = f"Not changed: you said no, so {proposal.path.name} is as it was."
+        UI.render_note(note)
+        # Tell the model what happened, so it doesn't assume the file changed (or didn't).
+        if engine.chat_history:
+            engine.chat_history[-1]["assistant"] += f"\n\n[{note}]"
+
+
 def _start_bridge(engine):
     address = f"{Config.SEARCH_BRIDGE_HOST}:{Config.SEARCH_BRIDGE_PORT}"
     try:
@@ -252,11 +270,16 @@ def run_terminal():
             engine.chat_history = []
             engine.last_reasoning = ""
             engine.last_context_tokens = None
+            engine.opened_files.clear()  # a change can only be offered for a file read in this chat
             transcript = []
             UI.log.clear()
             UI.clear_screen()
             server_ok = kobold.fetch_model_name() is not None
             _header(engine, server_ok)
+            continue
+        if command == "/undo":
+            UI.render_user_message(user_input)
+            UI.render_note(edits.undo(engine))
             continue
         if command in {"/help", "?"}:
             UI.render_user_message(user_input)
@@ -303,8 +326,12 @@ def run_terminal():
             UI.remember(UI.assistant_panel(text, _thought_label(engine.last_thought_seconds)), "")
         if stopped:
             UI.render_note("Stopped by Esc. The answer above is as far as it got; nothing was run or changed.")
+        if not stopped:  # a cut-off answer may hold half a change: offer none of it
+            offer_changes(engine, text)
         if SUGGESTED_COMMAND.search(text):
-            UI.render_note("Not run: HyperFlux only suggests commands. Read each one before you run it yourself.")
+            UI.render_note("Not run: HyperFlux only suggests commands. Double-check each one before you run it: "
+                           "what it is for, and which files, folders or settings it touches. A small model can "
+                           "be wrong, even when it sounds sure.")
         transcript.append((user_input, response))
 
     if search_bridge is not None:

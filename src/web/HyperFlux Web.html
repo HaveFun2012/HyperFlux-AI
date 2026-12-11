@@ -694,6 +694,16 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
 #localModelSection{margin-left:6px;padding-left:6px;border-left:1px solid var(--gb);align-self:stretch}
 .model-menu-head.model-col-head{margin-top:0;border-top:0;padding-top:6px}
 @media (max-width:640px){.model-menu{flex-direction:column}.model-col{width:min(290px,calc(100vw - 40px));flex-basis:auto}#localModelSection{margin:6px 0 0;padding:0;border-left:0;border-top:1px solid var(--gb)}}
+/* Two spaces: HyperFlux (chat) and HyperFlux Code (Cipher 1 only, its own chats) */
+.space-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 10px;border-radius:var(--r3);background:var(--soft);border:1px solid var(--gb)}
+.space-switch button{display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 8px;border:0;border-radius:calc(var(--r3) - 3px);background:none;color:var(--t3);font:600 12.5px var(--font);cursor:pointer;transition:background .15s,color .15s}
+.space-switch button:hover{color:var(--t1)}
+.space-switch button.active{background:var(--acbg);color:var(--t1);box-shadow:inset 0 0 0 1px var(--acbr)}
+.space-switch button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+body.hf-generating .space-switch button:not(.active){opacity:.45;cursor:not-allowed}
+body:not(.space-code) .model-opt[data-model="cipher"]{display:none}
+body.space-code .model-col:first-child .model-opt:not([data-model="cipher"]),
+body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .model-col:first-child .model-menu-note{display:none}
 </style>
 </head>
 <body class="theme-default">
@@ -707,9 +717,13 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
           <img class="logo-img hyperflux-logo-img" src="logo_hyperflux/hyperfluxdesktop.png" alt="HyperFlux logo">
         </div>
         <div class="logo-copy">
-          <div class="logo-name">HyperFlux</div>
+          <div class="logo-name" id="logoName">HyperFlux</div>
           <div class="logo-sub" id="logoModel">Apex 1</div>
         </div>
+      </div>
+      <div class="space-switch" role="tablist" aria-label="Workspace">
+        <button type="button" role="tab" data-space="chat" aria-selected="true" title="HyperFlux: everyday chat, listening and deep thinking" onclick="HF.setSpace('chat')"><i class="fas fa-comments" aria-hidden="true"></i><span>HyperFlux</span></button>
+        <button type="button" role="tab" data-space="code" aria-selected="false" title="HyperFlux Code: Cipher 1, made for code, with its own chats" onclick="HF.setSpace('code')"><i class="fas fa-code" aria-hidden="true"></i><span>Code</span></button>
       </div>
       <button class="btn-new" onclick="HF.newChat()"><i class="fas fa-plus"></i><span>New chat</span></button>
     </div>
@@ -752,8 +766,8 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
         <div class="home-inner">
           <div class="eyebrow" id="homeVersion">HYPERFLUX · FLASH 1 · APEX 1 · HORIZON 1</div>
           <div class="home-greeting" id="homeGreeting">Good afternoon, there</div>
-          <div class="home-h">How can I help today?</div>
-          <div class="home-sub">Your local AI workspace. Chat privately with the model connected through Kobold - HyperFlux Server.</div>
+          <div class="home-h" id="homeHeading">How can I help today?</div>
+          <div class="home-sub" id="homeSub">Your local AI workspace. Chat privately with the model connected through Kobold - HyperFlux Server.</div>
           <div class="home-inp">
             <div class="attachment-chip home-attachment" id="homeAttachment" hidden><i class="fas fa-paperclip" aria-hidden="true"></i><span class="attachment-chip-name" id="homeAttachmentName"></span><button class="attachment-chip-remove" type="button" aria-label="Remove attached file" onclick="HF.removeAttachment()"><i class="fas fa-xmark"></i></button></div>
             <textarea class="home-ta" id="homeInp" rows="1" placeholder="Ask HyperFlux anything..." onkeydown="HF.onHomeKey(event)" oninput="autoGrow(this);updateSlashMenu(this)" onblur="hideSlashMenuSoon()"></textarea>
@@ -825,16 +839,16 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
 <div class="model-menu" id="modelMenu" role="menu" aria-label="Choose a model" hidden>
   <div class="model-col">
   <div class="model-menu-head model-col-head">HyperFlux model</div>
-  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="auto" onclick="HF.setModel('auto')"><span class="model-opt-name">HyperFlux Auto</span><span class="model-opt-desc">Picks Flash 1, Apex 2, Cipher 1 or Horizon 1 for each message.</span></button>
+  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="auto" onclick="HF.setModel('auto')"><span class="model-opt-name">HyperFlux Auto</span><span class="model-opt-desc">Picks Flash 1, Apex 2 or Horizon 1 for each message.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="flash" onclick="HF.setModel('flash')"><span class="model-opt-name">HyperFlux Flash 1</span><span class="model-opt-desc">Fastest. Quick answers, no thinking.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex2" onclick="HF.setModel('apex2')"><span class="model-opt-name">HyperFlux Apex 2</span><span class="model-opt-desc">Listens and watches: audio, and videos with their sound.</span></button>
-  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="cipher" onclick="HF.setModel('cipher')"><span class="model-opt-name">HyperFlux Cipher 1</span><span class="model-opt-desc">Coding. Writes, explains, reviews and debugs code.</span></button>
+  <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="cipher" onclick="HF.setModel('cipher')"><span class="model-opt-name">HyperFlux Cipher 1</span><span class="model-opt-desc">Coding. Writes, explains, reviews and debugs code. The only model in HyperFlux Code.</span></button>
   <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="horizon" onclick="HF.setModel('horizon')"><span class="model-opt-name">HyperFlux Horizon 1</span><span class="model-opt-desc">Deep thinking for complex problems.</span></button>
   <button class="model-old-toggle" id="oldModelsToggle" type="button" aria-expanded="false" aria-controls="oldModels" onclick="HF.toggleOldModels()"><span>Old models</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
   <div id="oldModels" role="group" aria-label="Old models" hidden>
     <button class="model-opt" type="button" role="menuitemradio" aria-checked="false" data-model="apex" onclick="HF.setModel('apex')"><span class="model-opt-name">HyperFlux Apex 1</span><span class="model-opt-desc">Replaced by Apex 2, which answers the same and can also listen.</span></button>
   </div>
-  <div class="model-menu-note">All run on your local model; they differ in speed and thinking. Apex 2 can also listen, Cipher 1 is made for code, and Auto shows which one it picked on each answer.</div>
+  <div class="model-menu-note">All run on your local model; they differ in speed and thinking. Apex 2 can also listen, and Auto shows which one it picked on each answer. For code, switch to HyperFlux Code at the top of the sidebar.</div>
   </div>
   <div class="model-col" id="localModelSection" hidden>
     <div class="model-menu-head model-col-head">Local model</div>
@@ -1151,7 +1165,7 @@ document.addEventListener('DOMContentLoaded', function() {
   refreshSettingsForm();
   refreshPersonalizationForm();
   updateGreeting();
-  renderHistoryList();
+  applySpace(activeSpace);  // also draws the chat list
   renderReleaseNotes();
   renderRandomFeatureDemo();
   checkServerStatus();
@@ -1287,7 +1301,7 @@ var OLD_MODELS = ['apex'];
 
 // Auto is not a model: it picks one for each message. Mirrors AUTO in models.py and
 // hyperflux/core/auto.py (keep in step).
-MODEL_TIERS.auto = {"name": "HyperFlux Auto", "short": "Auto", "purpose": "Picks Flash 1, Apex 2, Cipher 1 or Horizon 1 for each message.", "thinking": "toggle", "max_length": null, "style": []};
+MODEL_TIERS.auto = {"name": "HyperFlux Auto", "short": "Auto", "purpose": "Picks Flash 1, Apex 2 or Horizon 1 for each message.", "thinking": "toggle", "max_length": null, "style": []};
 // Cipher 1 thinks like an engineer. Mirrors CODE_THINKING_GUIDANCE in models.py.
 var CODE_THINKING_GUIDANCE = "Think in short working notes, the way an engineer jots while debugging, not in an essay. Work through these, skipping any that don't apply, one or two lines each:\nGoal: what must be true when you are done, with the user's constraints (language, version, libraries).\nFacts: what the code and the error actually show. Quote the exact line or message.\nCause: your best guess, the line that proves it, and why the other likely causes don't fit.\nPlan: the smallest change, as one to four numbered steps.\nCheck: trace the new code with one normal input and one edge case (empty, zero, null or None, very large, the wrong type). Would it run as written? Does it keep what already worked, and add no security problem? If a check fails, fix the plan and check again.\nThe user sees your thinking collapsed above the answer, so the answer must stand on its own: lead with the result, and do not repeat your notes.";
 var AUTO_CODE = new RegExp("```|`[^`\\n]+`|=>|\\b\\w+\\(\\)|(?<!\\w)(?:c\\+\\+|c#)(?!\\w)|\\b(?:traceback|stack ?trace|python|javascript|typescript|java|kotlin|swift|rust|golang|php|ruby|sql|html|css|powershell|bash|regex|json|yaml|npm|pip|git|github|compiler?|compil(?:e|ing)|debug\\w*|bugs?|refactor\\w*|unit tests?|code|coding|script|syntax|array|api)\\b|\\b(?:def|class|function|import|return|const|let|var|async|await|lambda|struct|interface)\\s+\\w|\\w\\.(?:py|js|ts|tsx|jsx|java|cs|cpp|go|rs|rb|php|html|css|json|ya?ml|sql|ps1|bat|sh)\\b", "i");
@@ -1298,10 +1312,11 @@ var AUTO_QUICK_START = new RegExp("^(?:what|who|when|where|which|define|translat
 var AUTO_NEEDS_REASONS = new RegExp("\\b(?:why|explain|how (?:do|does|can|should|would|to))\\b", "i");
 var AUTO_LONG_MESSAGE = 600;
 // [model id, reason]: sound -> Apex 2; code -> Cipher 1; deep -> Horizon 1; quick -> Flash 1; else Apex 2.
-function pickModel(text, hasSoundAttached) {
+// allowCode false (the HyperFlux space, where Cipher 1 isn't offered) skips the code rule.
+function pickModel(text, hasSoundAttached, allowCode) {
   text = String(text || '').trim();
   if (hasSoundAttached) return ['apex2', 'sound attached'];
-  if (AUTO_CODE.test(text) || AUTO_ERROR_NAME.test(text) || AUTO_FILE_MENTION.test(text)) return ['cipher', 'looks like code'];
+  if (allowCode !== false && (AUTO_CODE.test(text) || AUTO_ERROR_NAME.test(text) || AUTO_FILE_MENTION.test(text))) return ['cipher', 'looks like code'];
   if (AUTO_DEEP.test(text) || REALITY_CHECK_PATTERN.test(text) || text.length > AUTO_LONG_MESSAGE) return ['horizon', 'needs deep thinking'];
   var words = text ? text.split(/\s+/).length : 0;
   if (isThinkingExempt(text) || (words <= 8 && AUTO_QUICK_START.test(text) && !AUTO_NEEDS_REASONS.test(text))) return ['flash', 'quick question'];
@@ -1361,12 +1376,58 @@ var DEEP_THINKING_GUIDANCE = "Think deeply and systematically before answering; 
 var REALITY_CHECK_PATTERN = /\b(?:riddle|trick question|brain ?teaser|puzzle|what am i|how (?:is|was|could|can) (?:this|that|it) (?:be )?possible|how can (?:this|that) be|what (?:happens|will happen|would happen|happened)|what do you think happens|is it possible|explain how|i (?:place|put|drop|pour|stack|carry|pick up|lift|throw|tie|leave|fill|hold|balance)\b)/i;
 var REALITY_CHECK_HINT = "This message may be a riddle, a trick question or a real-world scenario, where the obvious answer is often wrong. Check it before answering:\n1. Physical check: name each object, estimate its real weight in kg and its size, and estimate what the thing holding or carrying it can bear (cardboard, paper, glass, plastic, a shelf, a person). If the load is more than it can bear, say what fails, how, and what happens next. Also check temperature, pressure, sharp edges and balance.\n2. Word check: if the story seems impossible or contradictory, assume every sentence is literally true; the contradiction is the clue. Look for a word that could mean something else: a name (of a person, animal, ship or place), a pun, or a word with two meanings.\n3. Premise check: if the question assumes something false or impossible, say so first.\nStart the answer with the catch, in one plain sentence, then explain briefly. If there is no catch, answer normally.";
 var NO_THINKING_GUIDANCE = "Answer directly, without a separate thinking section.";
-var activeModelId = (function() {
-  try {
-    var saved = localStorage.getItem('hfx_model');
-    return MODEL_TIERS[saved] ? saved : 'apex';
-  } catch (error) { return 'apex'; }
+// HyperFlux (everyday chat) and HyperFlux Code (Cipher 1, with its own chats) are separate
+// spaces, switched at the top of the sidebar. The model picked in HyperFlux is kept for it.
+var activeSpace = (function() {
+  try { return localStorage.getItem('hfx_space') === 'code' ? 'code' : 'chat'; } catch (error) { return 'chat'; }
 })();
+
+function savedChatModel() {
+  var saved = null;
+  try { saved = localStorage.getItem('hfx_model'); } catch (error) {}
+  if (!MODEL_TIERS[saved]) return 'apex';
+  return saved === 'cipher' ? 'auto' : saved;  // Cipher 1 now lives in HyperFlux Code
+}
+
+var activeModelId = activeSpace === 'code' ? 'cipher' : savedChatModel();
+
+// Which space a chat belongs to. Chats saved before the split go to Code when every answer
+// in them came from Cipher 1.
+function sessionSpace(session) {
+  if (session.space) return session.space;
+  var answers = (session.messages || []).filter(function(m) { return m.role !== 'user' && m.model; });
+  return answers.length && answers.every(function(m) { return m.model === 'cipher'; }) ? 'code' : 'chat';
+}
+
+var SPACE_TEXT = {
+  chat: {name: 'HyperFlux', eyebrow: 'HYPERFLUX \u00b7 FLASH 1 \u00b7 APEX 2 \u00b7 HORIZON 1', heading: 'How can I help today?',
+    sub: 'Your local AI workspace. Chat privately with the model connected through Kobold - HyperFlux Server.',
+    placeholder: 'Ask HyperFlux anything...', empty: 'No recent chats'},
+  code: {name: 'HyperFlux Code', eyebrow: 'HYPERFLUX CODE \u00b7 CIPHER 1', heading: 'What are we building?',
+    sub: 'Paste code, attach a file, or describe a bug. Cipher 1 reads it and answers like a coding tool.',
+    placeholder: 'Ask about code, or attach a file to review...', empty: 'No code chats yet'}
+};
+
+function applySpace(space) {
+  activeSpace = space === 'code' ? 'code' : 'chat';
+  try { localStorage.setItem('hfx_space', activeSpace); } catch (error) {}
+  document.body.classList.toggle('space-code', activeSpace === 'code');
+  activeModelId = activeSpace === 'code' ? 'cipher' : savedChatModel();
+  document.querySelectorAll('.space-switch [data-space]').forEach(function(button) {
+    var on = button.dataset.space === activeSpace;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  var text = SPACE_TEXT[activeSpace];
+  if ($('logoName')) $('logoName').textContent = text.name;
+  if ($('homeVersion')) $('homeVersion').textContent = text.eyebrow;
+  if ($('homeHeading')) $('homeHeading').textContent = text.heading;
+  if ($('homeSub')) $('homeSub').textContent = text.sub;
+  if ($('homeInp')) $('homeInp').placeholder = text.placeholder;
+  if (typeof refreshModelButtons === 'function') refreshModelButtons();
+  if (typeof refreshThinkingButtons === 'function') refreshThinkingButtons();
+  renderHistoryList();
+}
 
 function activeModel() { return MODEL_TIERS[activeModelId]; }
 
@@ -1524,7 +1585,7 @@ function refreshThinkingButtons() {
     button.setAttribute('aria-disabled', mode === 'toggle' ? 'false' : 'true');
     button.classList.toggle('locked', mode !== 'toggle');
     button.title = mode === 'never'
-      ? activeModel().short + ' never thinks, for speed. Switch to Apex 2, Cipher 1 or Horizon 1 to think.'
+      ? activeModel().short + ' never thinks, for speed. Switch to Apex 2 or Horizon 1 to think.'
       : mode === 'always'
         ? activeModel().short + ' always thinks deeply.'
         : thinkingEnabled
@@ -1622,13 +1683,15 @@ var releaseNotes = [
       'In Apex 2, videos come with their sound: it watches the frames and hears what is said.',
       'It uses Gemma 4\u2019s own audio reader, in the same file as image input, so there is nothing new to download.',
       'Recordings are cut to their first 2 minutes, and their sound isn\u2019t kept after HyperFlux closes.',
+      'HyperFlux and HyperFlux Code: switch at the top of the sidebar. Code uses only Cipher 1 and keeps its own chats.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
       'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
-      'Auto: picks Flash 1, Apex 2, Cipher 1 or Horizon 1 for each message, and each answer shows which it used.',
+      'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
       'Cipher 1 answers look like a coding tool: your message in a plain box, then the file it read, its thinking and the answer as steps on a line.',
       'Shorter model menu: HyperFlux models on the left, the model files on this PC on the right.',
       'Cipher 1 answers like a terminal coding assistant: the result in one line, the whole changed code, a few bullets and the command to check it. Its thinking is short working notes: goal, facts, cause, plan, check.',
-      'The terminal app is now a code helper: it starts in Cipher 1 and adds /review, /explain, /fix and /tests for a file you name. It still only reads.',
+      'The terminal app is now a code helper: it starts in Cipher 1 and adds /review, /explain, /fix and /tests for a file you name.',
+      'The terminal can fix a file, only with your OK: it shows the change, what it is for and a reminder to check it, and changes the file only if you press y. /undo puts it back.',
       'The terminal redraws the chat to fit when you resize the window or go full screen, file paths with spaces work without quotes, and a newly read file isn\u2019t mixed up with earlier ones.',
       'Long terminal answers show their latest lines and a \u201cWriting\u2026\u201d timer while they\u2019re written, then the whole answer; answers about a file no longer copy the file back.',
       'Pasting code into the terminal keeps its lines instead of sending at the first one; Shift+Enter starts a new line.'
@@ -2979,12 +3042,13 @@ function renderHistoryList() {
   var list = $('histList');
   if (!list) return;
   list.innerHTML = '';
-  if (sessions.length === 0) {
-    list.innerHTML = '<div class="hist-empty">No recent chats</div>';
+  var inSpace = sessions.filter(function(s) { return sessionSpace(s) === activeSpace; });
+  if (inSpace.length === 0) {
+    list.innerHTML = '<div class="hist-empty">' + SPACE_TEXT[activeSpace].empty + '</div>';
     return;
   }
   var query = (($('histSearch') && $('histSearch').value) || '').trim().toLowerCase();
-  var shown = sessions.filter(function(s) { return sessionMatches(s, query); });
+  var shown = inSpace.filter(function(s) { return sessionMatches(s, query); });
   if (!shown.length) {
     list.innerHTML = '<div class="hist-empty">No chats match</div>';
     return;
@@ -3048,7 +3112,8 @@ function loadSession(id) {
   if (!sess) return;
   stopSpeech();
   currentSessionId = id;
-  renderHistoryList();
+  if (sessionSpace(sess) !== activeSpace) applySpace(sessionSpace(sess));  // also redraws the list
+  else renderHistoryList();
   
   $('homeView').style.display = 'none';
   $('chatCard').classList.remove('home-active');
@@ -3733,7 +3798,7 @@ function executeLocalCommand(command) {
 function appendLocalCommand(command, result) {
   if (!currentSessionId) {
     currentSessionId = 'sess_' + Date.now();
-    sessions.unshift({id: currentSessionId, title: command.slice(0, 24), messages: []});
+    sessions.unshift({id: currentSessionId, title: command.slice(0, 24), messages: [], space: activeSpace});
   }
   var session = sessions.find(function(item) { return item.id === currentSessionId; });
   if (!session) return;
@@ -5136,10 +5201,27 @@ var HF = (function(){
         menu.style.top = Math.max(8, before.bottom - menu.offsetHeight) + 'px';
       }
     },
+    setSpace: function(space){
+      if (space === activeSpace) return;
+      if (isGenerating) return;  // the answer being written belongs to this space's chat
+      closeModelMenu();
+      applySpace(space);
+      HF.newChat();
+    },
     setModel: function(modelId){
       if (!MODEL_TIERS[modelId]) return;
+      // Cipher 1 is HyperFlux Code's model, and Code uses only Cipher 1.
+      if ((modelId === 'cipher') !== (activeSpace === 'code')) {
+        if (isGenerating) return;
+        closeModelMenu();
+        applySpace(modelId === 'cipher' ? 'code' : 'chat');
+        HF.newChat();
+        if (modelId === 'cipher') return;
+      }
       activeModelId = modelId;
-      try { localStorage.setItem('hfx_model', modelId); } catch (error) {}
+      if (activeSpace !== 'code') {
+        try { localStorage.setItem('hfx_model', modelId); } catch (error) {}
+      }
       closeModelMenu();
       refreshModelButtons();
       refreshThinkingButtons();
@@ -5192,7 +5274,8 @@ var HF = (function(){
       // Auto picks a model for this message; switching models mid-reply doesn't change this reply.
       var autoPick = activeModelId === 'auto'
         ? pickModel(prompt + (attachment && attachment.name ? ' ' + attachment.name : ''),
-            !!attachment && (attachment.kind === 'audio' || (audioReady && hasSound(attachment))))
+            !!attachment && (attachment.kind === 'audio' || (audioReady && hasSound(attachment))),
+            activeSpace === 'code')
         : null;
       var requestModel = autoPick ? autoPick[0] : activeModelId;
       document.body.classList.add('hf-generating');
@@ -5214,7 +5297,7 @@ var HF = (function(){
 
       if (!currentSessionId) {
         currentSessionId = 'sess_' + Date.now();
-        sessions.unshift({ id: currentSessionId, title: cleanTitle(prompt.length > 40 ? prompt.slice(0, 40).replace(/\s+\S*$/, '') + '\u2026' : prompt) || 'New chat', messages: [] });
+        sessions.unshift({ id: currentSessionId, title: cleanTitle(prompt.length > 40 ? prompt.slice(0, 40).replace(/\s+\S*$/, '') + '\u2026' : prompt) || 'New chat', messages: [], space: activeSpace });
       }
 
       var sess = sessions.find(function(s) { return s.id === currentSessionId; });

@@ -2,7 +2,7 @@
 
 The layout follows modern coding CLIs (a welcome box, a framed input with a status line under it,
 "●" answers and "⎿" result lines), but HyperFlux stays a chat and reading helper: it never runs
-commands or changes files.
+commands, and changes a file only when the user says yes to a change it shows (core/edits.py).
 """
 
 import time
@@ -19,6 +19,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
+from hyperflux.core.edits import show_edit_blocks
 from hyperflux.core.formatting import render_math_for_terminal
 
 custom_theme = Theme({
@@ -260,7 +261,7 @@ class UI:
             lines.append(" · open the HyperFlux desktop app to start your model", style="dim")
         console.print()
         console.print(Panel(lines, box=box.ROUNDED, border_style="brand", padding=(0, 1), expand=False))
-        console.print(Padding(Text("Reads the files you name and suggests commands. Never runs them or changes files.",
+        console.print(Padding(Text("Reads the files you name and suggests commands. Never runs them; changes a file only if you say yes.",
                                    style="dim"), (0, 0, 0, 1)))
         console.print()
 
@@ -331,6 +332,39 @@ class UI:
                       Group(head, _in_out([("IN", Text(detail or target or name)), ("OUT", Text(result, style="dim"))]))))
 
     @staticmethod
+    def render_edit(proposal):
+        """A proposed change: "● Edit  app.py  +2 −1", then the diff in a box (red lines go,
+        green lines come in). Nothing is written until the user says yes."""
+        head = Text()
+        head.append("Edit", style="bold white")
+        head.append(f"  {proposal.path.name}", style="dim")
+        head.append(f"  +{proposal.added}", style="success")
+        head.append(f" −{proposal.removed}", style="error")
+        body = Text()
+        for index, line in enumerate(proposal.diff.split("\n")):
+            style = ("#86EFAC" if line.startswith("+") else "#FCA5A5" if line.startswith("-")
+                     else "dim" if line.startswith("@@") else "#CBD5E1")
+            body.append(("\n" if index else "") + line, style=style)
+        # What the change is for, in the model's words; a warning when it didn't say.
+        purpose = Text()
+        reasons = [reason for reason in proposal.reasons if reason]
+        if reasons:
+            for index, reason in enumerate(dict.fromkeys(reasons)):
+                purpose.append(("\n" if index else "") + "For: ", style="dim")
+                purpose.append(reason, style="#E2E8F0")
+        if len(reasons) < len(proposal.reasons):
+            purpose.append(("\n" if reasons else "") + "The answer didn't say what "
+                           + ("one of these changes" if reasons else "this change") + " is for. Read the diff closely.",
+                           style="note")
+        warning = Text("Check the change before you say yes: a small model can be wrong, even when it "
+                       "sounds sure. /undo puts the file back.", style="note")
+        UI.show(_Step(Text("●", style="note"),
+                      Group(head, Text(str(proposal.path), style="dim"), purpose,
+                            Panel(body, box=box.ROUNDED, border_style="frame", padding=(0, 1), expand=True),
+                            warning),
+                      rail=False))
+
+    @staticmethod
     def render_note(text: str):
         UI.show(Padding(_bulleted(Text("⎿", style="dim"), Text(text, style="note")), (0, 0, 0, 2)), "")
 
@@ -354,7 +388,7 @@ class UI:
             steps.append(_Step(Text("●", style="dim"), Text(status.replace("...", "…"), style="dim")))
         # The terminal can't draw LaTeX, so show maths as plain symbols (3/4 × 2).
         steps.append(_Step(Text("●", style="brand"),
-                           Markdown(render_math_for_terminal(text), code_theme="monokai") if text else Text(""),
+                           Markdown(render_math_for_terminal(show_edit_blocks(text)), code_theme="monokai") if text else Text(""),
                            rail=False))
         panel = Group(*steps)
         panel.hyperflux_working = False

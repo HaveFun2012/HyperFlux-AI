@@ -8,10 +8,11 @@ GROUPS = ("Code", "Files", "Chat", "Model", "Session")
 COMMANDS = (
     ("/review", "<file> [note]", "Find bugs, edge cases and security problems, with fixes", "Code"),
     ("/explain", "<file> [note]", "Explain what a file does and how it works", "Code"),
-    ("/fix", "<file> [problem]", "Find the likely bug and show the corrected code", "Code"),
+    ("/fix", "<file> [problem]", "Find the likely bug and offer the fix (changed only if you say yes)", "Code"),
     ("/tests", "<file> [note]", "Write unit tests for a file, and the command to run them", "Code"),
     ("/read", "<path> [question]", "Read a text file you name and ask about it", "Files"),
     ("/files", "[folder]", "List what is in a folder", "Files"),
+    ("/undo", "", "Put back the file HyperFlux last changed", "Files"),
     ("/folder", "[path]", "Set the folder that short paths and @files start from", "Files"),
     ("/search", "<question>", "Search the web and answer from the results", "Chat"),
     ("/thinking", "", "Show the thinking behind the last answer", "Chat"),
@@ -61,6 +62,6 @@ def help_text():
     for key, description in KEYS:
         lines.append(f"  [user]{key:<12}[/user] [dim]{description}[/dim]")
     lines.append("")
-    lines.append("[dim]HyperFlux only reads. It never runs commands or changes files: it suggests commands for you "
-                 "to check and run yourself.[/dim]")
+    lines.append("[dim]HyperFlux never runs commands: it suggests them for you to check and run yourself. It "
+                 "changes a file only when it shows you the change and you press y; /undo puts it back.[/dim]")
     return "\n".join(lines)

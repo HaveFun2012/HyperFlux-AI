@@ -55,5 +55,7 @@ KOBOLD_LOG_PATH = user_data_directory() / "logs" / "kobold.log"
 BRIDGE_TOKEN_PATH = user_data_directory() / "bridge_token"
 # The terminal app's persona and custom instructions (the desktop app keeps its own).
 TERMINAL_SETTINGS_PATH = user_data_directory() / "terminal_settings.json"
+# A copy of each file before the terminal changes it (with the user's OK), for /undo.
+EDIT_BACKUP_DIR = user_data_directory() / "edit backups"
 # Chats saved with /export in the terminal app.
 EXPORT_DIR = documents_directory() / "HyperFlux exports"

@@ -31,6 +31,30 @@ def _read_simple_line(footer=""):
         console.print()
 
 
+def ask_yes_no(question):
+    """Ask before changing a file: True only for y. n, Enter, Esc or Ctrl+C mean no, and so does
+    anything that isn't a person at a Windows console: a change is never made without a yes."""
+    if os.name != "nt" or not sys.stdin.isatty():
+        return False
+    import msvcrt
+    while msvcrt.kbhit():  # keys pressed while the answer was written don't count
+        msvcrt.getwch()
+    console.file.write(f"\x1b[38;2;251;191;36m  {question}\x1b[0m  "
+                       "\x1b[38;2;148;163;184my yes · n no\x1b[0m ")
+    console.file.flush()
+    while True:
+        key = msvcrt.getwch()
+        if key in ("\x00", "\xe0"):  # arrows and function keys come as two characters
+            msvcrt.getwch()
+            continue
+        if key.lower() in ("y", "n", "\r", "\x1b", "\x03"):
+            break
+    yes = key.lower() == "y"
+    console.file.write(("yes" if yes else "no") + "\n")
+    console.file.flush()
+    return yes
+
+
 def rows_for(text, width):
     """Screen rows a typed line takes (a full last row counts once: the cursor moves on below it)."""
     return max(1, len(text) // width + 1)

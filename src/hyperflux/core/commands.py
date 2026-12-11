@@ -1,6 +1,7 @@
 """Slash commands that change or report engine state: /sys, /temp, /length, /read, /review,
 /explain, /fix, /tests, /files, /folder, /persona, /instructions, /export. File commands only read: nothing here runs a
-command or changes a file."""
+command or changes a file. (A change the model proposes is made by the terminal, and only with the
+user's OK: see core/edits.py.)"""
 
 import math
 import re
@@ -11,7 +12,8 @@ from hyperflux import paths
 from hyperflux.config import Config
 from hyperflux.core.models import (AUTO_ID, MAX_CUSTOM_INSTRUCTIONS, MODELS, PERSONAS, current_models, get_model,
                                    old_models)
-from hyperflux.core.prompts import build_file_prompt
+from hyperflux.core.edits import remember_read
+from hyperflux.core.prompts import EDIT_FORMAT, build_file_prompt
 
 
 def handle_runtime_command(engine, user_input: str, quiet=False, token_callback=None):
@@ -246,9 +248,12 @@ def read_to_fit(engine, path, share=1):
     has left for files (split between `share` files), counted in the model's own tokens."""
     room_of = getattr(engine, "file_token_room", None)
     if room_of is None:  # not a full engine (tests): the fixed limit
-        return load_text_file(path, max(2000, Config.MAX_READ_FILE_CHARS // share))
-    text, truncated, problem = load_text_file(path)
-    if problem or not text:
+        text, truncated, problem = load_text_file(path, max(2000, Config.MAX_READ_FILE_CHARS // share))
+    else:
+        text, truncated, problem = load_text_file(path)
+    if not problem:
+        remember_read(engine, path)  # so a change to it can be offered (and approved) later
+    if room_of is None or problem or not text:
         return text, truncated, problem
     room = max(Config.MIN_FILE_TOKENS, room_of() // share)
     text, cut = engine.fit_to_tokens(text, room)
@@ -305,7 +310,8 @@ def read_named_file(engine, user_input: str, quiet=False, token_callback=None):
 
 
 # Coding shortcuts: /review, /explain, /fix and /tests read one file and ask a set question.
-# The model only answers; any change it suggests is for the user to make.
+# /fix asks for edit blocks: the terminal shows them as a diff and changes the file only if the
+# user says yes.
 CODE_TASKS = {
     "review": ("Review this code. List the real problems, most important first: bugs, edge cases, "
                "security problems and confusing parts. For each, name the function or line and show "
@@ -313,8 +319,8 @@ CODE_TASKS = {
     "explain": ("Explain this code: first what it is for in one or two sentences, then how it works "
                 "part by part, then anything surprising or easy to get wrong."),
     "fix": ("Find the most likely bug in this code and fix it. Name the cause in one sentence, then "
-            "show the complete corrected function or block. If you see no bug, say so and list "
-            "what you checked."),
+            "give the smallest fix as edit blocks, each after one sentence saying what it is for. "
+            "If you see no bug, say so, list what you checked, and write no edit block.\n" + EDIT_FORMAT),
     "tests": ("Write unit tests for this code with the test tool it already uses, or the language's "
               "standard one. Cover normal cases, edge cases and errors. Give one complete test file "
               "and the command to run it."),

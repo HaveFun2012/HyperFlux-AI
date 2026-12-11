@@ -19,6 +19,9 @@ class Config:
     # instructions; with an 8K memory that is roughly 10,000 characters.
     MAX_READ_FILE_CHARS = 60000
     MIN_FILE_TOKENS = 500  # always send at least this much of a file, even when memory is tight
+    # Changes the terminal may offer to make (always with the user's OK): small ones, to text files.
+    MAX_EDIT_FILE_BYTES = 1_000_000
+    MAX_EDIT_CHANGED_LINES = 80
     DEFAULT_TEMPERATURE = 0.70
     MIN_TEMPERATURE = 0.0
     MAX_TEMPERATURE = 2.0
