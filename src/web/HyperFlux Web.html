@@ -752,6 +752,18 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
 .code-step .code-actions button:disabled{opacity:.5;cursor:default}
 .code-step .code-note{color:var(--t2);font-size:.95em}
 .code-step .code-note.bad{color:#fbbf24}
+/* Running a file from a Code chat: an input box and a warning first, then "● Run 2.py" with
+   what it printed. Only on the user's click. */
+.msg-a.code-turn .code-step.run-step::before{background:#60a5fa}
+.msg-a.code-turn .code-step.run-step.failed::before{background:#f87171}
+.msg-a.code-turn .a-card>.code-step.run-step,.msg-a.code-turn .a-card>.code-run-panel{margin:16px 0 0}
+.code-run-panel{border:1px solid var(--gb2);border-radius:10px;padding:10px 12px;background:var(--soft)}
+.code-run-panel .code-warn{margin:0 0 8px}
+.code-run-panel textarea{width:100%;min-height:58px;resize:vertical;border:1px solid var(--gb2);border-radius:8px;padding:7px 9px;
+  background:rgba(0,0,0,.2);color:var(--t1);font:12.5px/1.5 var(--mono);box-sizing:border-box}
+.code-step .code-out{margin-top:8px;border:1px solid var(--gb2);border-radius:10px;padding:8px 12px;max-height:300px;overflow:auto;
+  white-space:pre-wrap;font:12.5px/1.55 var(--mono);color:var(--t2);background:rgba(0,0,0,.18)}
+.code-step .code-out.empty{color:var(--t3);font-style:italic}
 </style>
 </head>
 <body class="theme-default">
@@ -1733,6 +1745,7 @@ var releaseNotes = [
       'Recordings are cut to their first 2 minutes, and their sound isn\u2019t kept after HyperFlux closes.',
       'HyperFlux and HyperFlux Code: switch at the top of the sidebar. Code uses only Cipher 1 and keeps its own chats.',
       'HyperFlux Code reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
+      'Run a .py or .js file from a Code chat with the Run button (/run in the terminal): output in the chat, stopped after 15 s, and Ask Cipher 1 to fix if it fails.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
       'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
       'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
@@ -3687,6 +3700,7 @@ function buildIoStep(verbText, nameText, rows) {
 // Change (or Create). A follow-up message without a path reuses the chat's last files.
 // Keep the edit block format in step with EDIT_FORMAT in hyperflux/core/prompts.py.
 var CODE_FILE_RULES = "Files: when the user names a file path, HyperFlux reads it before you answer and includes it after their message (or says it doesn't exist yet). To change that file, or to write it when it is new or empty, use edit blocks. HyperFlux shows each change to the user and writes it only if they click Change or Create, so never claim a file was changed or created. On the line just before each edit block, say in one sentence what that change is for. Keep changes small, and only propose them when the user asks for code in a file.\n" +
+  "Running: you can't run anything. The user can click Run on a .py or .js file from this chat to run it (HyperFlux runs only python or node on that file); never claim you ran or tested code, and when you suggest testing, say what to type and what it should print.\n" +
   "Edit block format: for each change, copy the exact lines to replace from the file (a few whole lines, enough to be unique), then the new lines:\n" +
   "One sentence: what this change is for.\n<<<<<<< SEARCH\nexact lines from the file\n=======\nthe new lines\n>>>>>>> REPLACE\n" +
   "For a new or empty file, leave the SEARCH part empty and put the whole file in the new lines.";
@@ -3709,8 +3723,20 @@ function namedFileSummary(file) {
   return file.lines.toLocaleString() + (file.lines === 1 ? ' line' : ' lines') + (file.truncated ? ' \u00b7 cut to fit' : '');
 }
 
-function buildNamedFileStep(file) {
-  return buildIoStep('Read', file.name, [['IN', file.path], ['OUT', file.summary || namedFileSummary(file)]]);
+function buildNamedFileStep(file, onChange) {
+  var step = buildIoStep('Read', file.name, [['IN', file.path], ['OUT', file.summary || namedFileSummary(file)]]);
+  if (file.exists !== false && !file.problem && file.summary && file.summary.indexOf('not there yet') < 0 && isRunnableFile(file.path)) {
+    var actions = mk('div', 'code-actions');
+    addRunButton(actions, step, file.path, file, onChange || saveSessions);
+    if (actions.childNodes.length) step.appendChild(actions);
+  }
+  return step;
+}
+
+// Puts a step (and any saved runs that belong under it) into the card.
+function placeStep(card, step, before) {
+  if (before) card.insertBefore(step, before); else card.appendChild(step);
+  if (step.__runs) { step.after(step.__runs); step.__runs = null; }
 }
 
 // What the model gets after the user's words: each file, fenced as untrusted data.
@@ -3725,6 +3751,13 @@ function namedFilesBlock(files) {
       fence + 'text\n' + file.content + (file.truncated ? '\n[File content cut to fit the conversation memory.]' : '') + '\n' + fence;
   });
   return parts.length ? '\n\nFiles HyperFlux read for this message:' + parts.join('') : '';
+}
+
+function drawNamedFiles(aiNode, files, records) {
+  var card = aiNode && aiNode.querySelector('.a-card');
+  var content = card && card.querySelector('.a-content');
+  if (!card) return;
+  (records || files).forEach(function(file) { placeStep(card, buildNamedFileStep(file), content); });
 }
 
 async function readNamedFiles(prompt, sess, aiNode, signal) {
@@ -3742,10 +3775,13 @@ async function readNamedFiles(prompt, sess, aiNode, signal) {
   var content = card && card.querySelector('.a-content');
   files.forEach(function(file) {
     file.summary = namedFileSummary(file);
-    if (card) card.insertBefore(buildNamedFileStep(file), content);
   });
+  // Drawn once the answer's message exists (so runs are saved with it): see drawNamedFiles.
   var usable = files.filter(function(file) { return !file.problem; }).map(function(file) { return file.path; });
   if (usable.length) sess.codeFiles = usable;
+  drawNamedFiles(aiNode, files.map(function(file) {
+    return {path: file.path, name: file.name, summary: file.summary, exists: file.exists, problem: file.problem, live: true};
+  }));
   return files;
 }
 
@@ -3850,6 +3886,7 @@ function buildEditStep(record, onChange) {
       undo.textContent = 'Undo';
       undo.onclick = function() { decide('undo'); };
       actions.appendChild(undo);
+      addRunButton(actions, step, record.path, record, onChange);
     }
   }
   async function decide(action) {
@@ -3868,7 +3905,100 @@ function buildEditStep(record, onChange) {
     if (onChange) onChange();
   }
   show();
+  if (record.runs && record.runs.length) {
+    var runs = document.createDocumentFragment();
+    record.runs.forEach(function(run) { runs.appendChild(buildRunStep(run)); });
+    step.__runs = runs;  // added after the step by whoever places it
+  }
   return step;
+}
+
+// ---- Running a file (only on the user's click) ----
+// HyperFlux builds the command itself (python file.py / node file.js); the model's commands are
+// never run. Only .py / .js files from this chat, in their own folder, stopped after 15 s.
+function isRunnableFile(path) { return /\.(py|js)$/i.test(String(path || '')); }
+function runCommandText(path) {
+  var name = String(path).split(/[\\/]/).pop();
+  return (/\.py$/i.test(name) ? 'python ' : 'node ') + name;
+}
+
+function buildRunStep(run) {
+  var failed = !!run.problem || run.timed_out || run.exit_code !== 0;
+  var step = buildIoStep('Run', run.name || '', [['IN', run.command ? run.command + '   (in ' + run.folder + ')' : run.name || '']]
+    .concat(run.input ? [['INPUT', run.input.replace(/\n/g, ' ⏎ ')]] : []).concat([['OUT', run.summary || '']]));
+  step.classList.add('run-step');
+  if (failed) step.classList.add('failed');
+  if (!run.problem) {
+    var out = mk('div', 'code-out' + (run.output ? '' : ' empty'));
+    out.textContent = run.output || '(it printed nothing)';
+    step.appendChild(out);
+  }
+  if (failed && !run.problem && run.path) {
+    var actions = mk('div', 'code-actions');
+    var fix = mk('button', 'primary');
+    fix.type = 'button';
+    fix.textContent = 'Ask Cipher 1 to fix';
+    fix.onclick = function() {
+      var tail = String(run.output || '').split('\n').slice(-40).join('\n');
+      HF.go('Running ' + run.path + ' (' + run.command + ') ' + (run.timed_out ? 'was stopped after 15 seconds' : 'failed') +
+        '. This is what it printed:\n```text\n' + tail + '\n```\nFind the cause and fix the file.');
+    };
+    actions.appendChild(fix);
+    step.appendChild(actions);
+  }
+  return step;
+}
+
+// Opens the input box under `after`; on Run, asks the bridge and adds a Run step. owner.runs keeps
+// the results (saved with the chat).
+function openRunPanel(after, path, owner, onChange) {
+  if (after.nextElementSibling && after.nextElementSibling.classList.contains('code-run-panel')) return;
+  var panel = mk('div', 'code-run-panel');
+  var warn = mk('div', 'code-warn');
+  warn.textContent = 'This runs ' + runCommandText(path) + ' in its folder on your PC, with your permissions, and stops it after 15 s. Only run code you have checked.';
+  var input = mk('textarea');
+  input.placeholder = 'Input for the program, one answer per line (optional)';
+  var actions = mk('div', 'code-actions');
+  var go = mk('button', 'primary');
+  go.type = 'button';
+  go.textContent = 'Run ' + runCommandText(path);
+  var cancel = mk('button');
+  cancel.type = 'button';
+  cancel.textContent = 'Cancel';
+  cancel.onclick = function() { panel.remove(); };
+  go.onclick = async function() {
+    go.disabled = cancel.disabled = true;
+    go.textContent = 'Running…';
+    var sess = sessions.find(function(item) { return item.id === currentSessionId; }) || {};
+    var result;
+    try {
+      result = await filesRequest('run', {path: path, input: input.value, paths: sess.codeFiles || [path]});
+    } catch (error) {
+      result = {problem: error.message, summary: 'Not run: ' + error.message, output: ''};
+    }
+    var run = Object.assign({path: path, name: String(path).split(/[\\/]/).pop(), input: input.value}, result);
+    owner.runs = (owner.runs || []).concat([run]);
+    var step = buildRunStep(run);
+    panel.replaceWith(step);
+    if (onChange) onChange();
+  };
+  actions.append(go, cancel);
+  panel.append(warn, input, actions);
+  after.after(panel);
+  input.focus();
+}
+
+function addRunButton(actions, step, path, owner, onChange) {
+  if (!isRunnableFile(path) || !codeFilesAvailable()) return;
+  var run = mk('button');
+  run.type = 'button';
+  run.textContent = 'Run ' + String(path).split(/[\\/]/).pop();
+  run.onclick = function() {
+    var last = step;
+    while (last.nextElementSibling && last.nextElementSibling.classList.contains('run-step')) last = last.nextElementSibling;
+    openRunPanel(last, path, owner, onChange);
+  };
+  actions.appendChild(run);
 }
 
 // After a Code answer: ask the bridge to check the changes it proposes, and show each one.
@@ -3883,7 +4013,7 @@ async function offerFileChanges(aiNode, sess, message, reply) {
   var card = aiNode && aiNode.querySelector('.a-card');
   message.edits = (data.proposals || []).map(function(proposal) {
     var record = Object.assign({}, proposal, {outcome: proposal.problem ? 'refused' : 'waiting', note: ''});
-    if (card) card.appendChild(buildEditStep(record, saveSessions));
+    if (card) placeStep(card, buildEditStep(record, saveSessions));
     return record;
   });
   saveSessions();
@@ -4008,8 +4138,8 @@ function appendMsgToDOM(role, text, attachment, reasoning, reasoningSeconds, mod
     body.appendChild(buildMessageActions('ai'));
     markCodeTurn(aiNode, modelId, readAttachment);
     if (saved && aiNode.classList.contains('code-turn')) {
-      (saved.files || []).forEach(function(file) { card.insertBefore(buildNamedFileStep(file), content); });
-      (saved.edits || []).forEach(function(record) { card.appendChild(buildEditStep(record, saveSessions)); });
+      (saved.files || []).forEach(function(file) { placeStep(card, buildNamedFileStep(file, saveSessions), content); });
+      (saved.edits || []).forEach(function(record) { placeStep(card, buildEditStep(record, saveSessions)); });
     }
     feed.appendChild(aiNode);
   }
@@ -5824,7 +5954,18 @@ var HF = (function(){
           model: requestModel
         };
         if (namedFiles.length) {
-          aiMessage.files = namedFiles.map(function(file) { return {path: file.path, name: file.name, summary: file.summary}; });
+          aiMessage.files = namedFiles.map(function(file) {
+            return {path: file.path, name: file.name, summary: file.summary, exists: file.exists, problem: file.problem};
+          });
+          // Swap the Read steps drawn while reading for ones tied to the saved records, so a run is kept.
+          var liveNode = document.getElementById(aiRowId);
+          if (liveNode) {
+            liveNode.querySelectorAll('.a-card > .code-step:not(.edit-step):not(.run-step)').forEach(function(step) {
+              if (step.querySelector('.code-io')) step.remove();
+            });
+            markCodeTurn(liveNode, requestModel, attachment);
+            drawNamedFiles(liveNode, namedFiles, aiMessage.files);
+          }
         }
         sess.messages.push(aiMessage);
         saveSessions();

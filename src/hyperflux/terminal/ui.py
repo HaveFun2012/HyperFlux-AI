@@ -367,6 +367,20 @@ class UI:
                       rail=False))
 
     @staticmethod
+    def render_run(path, result, summary):
+        """"● Run  calc.py  finished in 0.2 s", the command, and what it printed."""
+        failed = bool(result["problem"]) or result["timed_out"] or result["exit_code"] != 0
+        head = Text()
+        head.append("Run", style="bold white")
+        head.append(f"  {Path(path).name}", style="dim")
+        head.append(f"  {summary}", style="error" if failed else "success")
+        output = Text(result["output"] or "(it printed nothing)", style="#CBD5E1" if result["output"] else "dim")
+        UI.show(_Step(Text("●", style="error" if failed else "#60A5FA"),
+                      Group(head, Text(f"{result['command']}   (in {result['folder']})", style="dim"),
+                            Panel(output, box=box.ROUNDED, border_style="frame", padding=(0, 1), expand=True)),
+                      rail=False))
+
+    @staticmethod
     def render_note(text: str):
         UI.show(Padding(_bulleted(Text("⎿", style="dim"), Text(text, style="note")), (0, 0, 0, 2)), "")
 

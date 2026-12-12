@@ -14,7 +14,7 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
-from hyperflux.core import edits
+from hyperflux.core import edits, runner
 from hyperflux.core.commands import load_text_file
 
 MAX_FILES = 3  # files read for one message
@@ -132,6 +132,19 @@ class DesktopFiles:
         name = proposal.path.name if proposal else "the file"
         verb = "created" if proposal and proposal.kind == "create" else "changed"
         return True, f"Not {verb}: you said no, so {name} is as it was."
+
+    def run(self, path, stdin_text, chat_paths):
+        """The user clicked Run: run a .py / .js file from this chat (core/runner.py)."""
+        keys = {edits.file_key(item) for item in chat_paths if isinstance(item, str)}
+        if not isinstance(path, str) or edits.file_key(path) not in keys:
+            return {"command": "", "folder": "", "output": "", "exit_code": None, "seconds": 0,
+                    "timed_out": False, "problem": "that file isn't part of this chat",
+                    "summary": "Not run: that file isn't part of this chat."}
+        with self._lock:
+            view = SimpleNamespace(opened_files={edits.file_key(path): self.opened_files.get(edits.file_key(path))})
+        result = runner.run_file(view, path, str(stdin_text or "")[:4000])
+        result["summary"] = runner.summary(result)
+        return result
 
     def undo(self, proposal_id):
         with self._lock:

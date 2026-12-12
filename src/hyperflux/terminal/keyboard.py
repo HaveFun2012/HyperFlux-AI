@@ -55,6 +55,23 @@ def ask_yes_no(question):
     return yes
 
 
+def ask_program_input():
+    """Input lines for a program being run: typed one per line, an empty line to start it."""
+    if not sys.stdin.isatty():
+        return ""
+    console.print("[dim]  Input for the program, one answer per line (an empty line runs it):[/dim]")
+    lines = []
+    while len(lines) < 50:
+        try:
+            line = console.input("[dim]  > [/dim]")
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not line:
+            break
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def rows_for(text, width):
     """Screen rows a typed line takes (a full last row counts once: the cursor moves on below it)."""
     return max(1, len(text) // width + 1)

@@ -17,7 +17,7 @@ import requests
 from rich.text import Text
 
 from hyperflux.config import Config
-from hyperflux.core import edits, kobold
+from hyperflux.core import edits, kobold, runner
 from hyperflux.core.commands import (
     _resolve,
     build_mentions_prompt,
@@ -31,7 +31,7 @@ from hyperflux.core.models import get_model
 from hyperflux.desktop.files import find_named_paths
 from hyperflux.search.bridge import search_bridge_is_running, start_search_bridge
 from hyperflux.terminal.catalog import help_text, matching_commands
-from hyperflux.terminal.keyboard import ask_yes_no, read_user_input
+from hyperflux.terminal.keyboard import ask_program_input, ask_yes_no, read_user_input
 from hyperflux.terminal.ui import UI, console
 
 HELP_TEXT = help_text()
@@ -46,7 +46,7 @@ _ACTIONS = (
     (re.compile(r"^/search\s+(.+)$", re.IGNORECASE), "Web search"),
 )
 # After a quote, a name may contain spaces; without one, it ends at the first space.
-_PATH_ARGUMENT = re.compile(r'^(/(?:read|review|explain|fix|tests|files|folder)\s+)("?)((?(2)[^"]*|[^"\s]*))$', re.IGNORECASE)
+_PATH_ARGUMENT = re.compile(r'^(/(?:read|review|explain|fix|tests|files|folder|run)\s+)("?)((?(2)[^"]*|[^"\s]*))$', re.IGNORECASE)
 _AT_WORD = re.compile(r'(^|\s)@("?)((?(2)[^"]*|[^"\s]*))$')
 _UNREACHABLE = "Can't reach the model server on localhost:5001. Open the HyperFlux desktop app so your model is running, then try again."
 
@@ -247,6 +247,33 @@ def offer_changes(engine, answer, ask=ask_yes_no):
             engine.chat_history[-1]["assistant"] += f"\n\n[{note}]"
 
 
+def run_command(engine, argument, ask=ask_yes_no, get_input=ask_program_input):
+    """/run <file>: run a .py / .js file from this chat, after a warning and a yes. HyperFlux
+    builds the command itself (python file.py / node file.js); the output goes into the chat
+    memory, so "fix it" works next."""
+    target = argument.strip().strip('"').strip("'")
+    if not target:
+        UI.render_note("Usage: /run <file>   e.g. /run calc.py   (a .py or .js file read, changed or created in this chat)")
+        return
+    path = _resolve(engine, target)
+    problem = runner.check_runnable(engine, path)
+    if problem:
+        UI.render_note(f"Not run: {problem}.")
+        return
+    command = runner.describe_command(path)
+    UI.render_note(f"This runs {command} in {path.parent} on your PC, with your permissions, and stops it after "
+                   f"{runner.TIME_LIMIT} s. Only run code you have checked.")
+    if not ask(f"Run {path.name}?"):
+        UI.render_note("Not run: you said no.")
+        return
+    result = runner.run_file(engine, path, get_input())
+    UI.render_run(path, result, runner.summary(result))
+    engine.chat_history.append({
+        "user": f"/run {path}",
+        "assistant": f"[HyperFlux ran {command} for the user: {runner.summary(result)}]\nOutput:\n{result['output'][-4000:] or '(nothing)'}",
+    })
+
+
 def _start_bridge(engine):
     address = f"{Config.SEARCH_BRIDGE_HOST}:{Config.SEARCH_BRIDGE_PORT}"
     try:
@@ -307,6 +334,10 @@ def run_terminal():
             UI.clear_screen()
             server_ok = kobold.fetch_model_name() is not None
             _header(engine, server_ok)
+            continue
+        if command == "/run" or command.startswith("/run "):
+            UI.render_user_message(user_input)
+            run_command(engine, user_input.strip()[4:])
             continue
         if command == "/undo":
             UI.render_user_message(user_input)

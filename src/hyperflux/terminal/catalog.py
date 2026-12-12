@@ -10,6 +10,7 @@ COMMANDS = (
     ("/explain", "<file> [note]", "Explain what a file does and how it works", "Code"),
     ("/fix", "<file> [problem]", "Find the likely bug and offer the fix (changed only if you say yes)", "Code"),
     ("/tests", "<file> [note]", "Write unit tests for a file, and the command to run them", "Code"),
+    ("/run", "<file>", "Run a .py or .js file from this chat (asks first, 15 s limit, output shown)", "Code"),
     ("/read", "<path> [question]", "Read a text file you name and ask about it", "Files"),
     ("/files", "[folder]", "List what is in a folder", "Files"),
     ("/undo", "", "Put back the file HyperFlux last changed", "Files"),

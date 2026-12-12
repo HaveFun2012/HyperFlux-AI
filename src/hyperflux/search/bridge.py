@@ -199,7 +199,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
                          "/update/prompted", "/image-helper/enable", "/image-helper/disable",
                          "/image-helper/wake", "/image-helper/used",
                          "/image-helper/runner-cpu", "/image-helper/runner-igpu", "/image/read", "/video/frames", "/audio/read", "/performance",
-                         "/files/read", "/files/propose", "/files/apply", "/files/decline", "/files/undo"):
+                         "/files/read", "/files/propose", "/files/apply", "/files/decline", "/files/undo", "/files/run"):
             self._discard_body()
             self._send_json(404, {"error": "Not found."})
             return
@@ -512,6 +512,9 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         if route == "/files/read":
             recent = data.get("recent") if isinstance(data.get("recent"), list) else []
             self._send_json(200, {"files": files.read(str(data.get("text", ""))[:8192], recent)})
+        elif route == "/files/run":
+            paths = data.get("paths") if isinstance(data.get("paths"), list) else []
+            self._send_json(200, files.run(data.get("path"), data.get("input", ""), paths))
         elif route == "/files/propose":
             paths = data.get("paths") if isinstance(data.get("paths"), list) else []
             self._send_json(200, {"proposals": files.propose(str(data.get("answer", "")), paths)})
