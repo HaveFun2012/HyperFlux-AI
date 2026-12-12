@@ -689,6 +689,7 @@ body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color
 .msg-a.code-turn .generation-status{font-weight:500;color:var(--t3)}
 /* Model menu: HyperFlux models on the left, local models on the right */
 .model-menu{display:flex;align-items:flex-start;width:auto}
+.model-menu[hidden]{display:none}
 .model-col{width:290px;flex:0 0 290px;min-width:0}
 .model-col[hidden]{display:none}
 #localModelSection{margin-left:6px;padding-left:6px;border-left:1px solid var(--gb);align-self:stretch}
@@ -704,6 +705,25 @@ body.hf-generating .space-switch button:not(.active){opacity:.45;cursor:not-allo
 body:not(.space-code) .model-opt[data-model="cipher"]{display:none}
 body.space-code .model-col:first-child .model-opt:not([data-model="cipher"]),
 body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .model-col:first-child .model-menu-note{display:none}
+/* HyperFlux Code's star (· ✢ ✶ ✻ ✽ from the terminal): grows and shrinks, bobbing in step with it. */
+@keyframes hfCodeGlyph{
+  0%{content:"\00B7"}12.5%{content:"\2722"}25%{content:"\2736"}37.5%{content:"\273B"}
+  50%{content:"\273D"}62.5%{content:"\273B"}75%{content:"\2736"}87.5%{content:"\2722"}100%{content:"\00B7"}}
+/* The bob jumps with the star's 8 frames (125 ms each, the same 1 s cycle):
+   down, down, up, up, down, up, up, down, then again. */
+@keyframes hfCodeBob{0%,12.5%{transform:translateY(2px)}25%,37.5%{transform:translateY(-3px)}50%{transform:translateY(2px)}62.5%,75%{transform:translateY(-3px)}87.5%,100%{transform:translateY(2px)}}
+/* The spinner line under a working Code answer, like the terminal's: the star sits in the
+   timeline's dot column, changing shape and bobbing; the word shimmers; the clock counts. */
+.msg-a.code-turn .code-spinner{position:relative;display:flex;align-items:baseline;gap:8px;margin-top:10px;
+  color:var(--t3);font-size:calc(13.5px * var(--ui-scale,1))}
+.msg-a.code-turn .code-spinner-star{position:absolute;left:-25px;top:-.1em;width:16px;text-align:center;
+  color:var(--ac3);font:700 16px/1.4 var(--font);font-variant-emoji:text}
+.msg-a.code-turn .code-spinner-star::before{content:"\00B7";display:inline-block;
+  animation:hfCodeGlyph 1s step-end infinite,hfCodeBob 1s step-end infinite}
+.msg-a.code-turn .code-spinner .ti-label{color:var(--t2);font-weight:600}
+.msg-a.code-turn .code-spinner-meta{font-family:var(--mono);font-size:.88em;color:var(--t3)}
+.msg-a.code-turn.has-spinner .generation-status{display:none}
+@media (prefers-reduced-motion:reduce){.msg-a.code-turn .code-spinner-star::before{content:"\2736";animation:none}}
 </style>
 </head>
 <body class="theme-default">
@@ -1689,6 +1709,7 @@ var releaseNotes = [
       'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
       'Cipher 1 answers look like a coding tool: your message in a plain box, then the file it read, its thinking and the answer as steps on a line.',
       'Shorter model menu: HyperFlux models on the left, the model files on this PC on the right.',
+      'While a HyperFlux Code answer works, a line under it shows a growing, bobbing star, what it is doing (Reading, Thinking, Writing) and a clock.',
       'Cipher 1 answers like a terminal coding assistant: the result in one line, the whole changed code, a few bullets and the command to check it. Its thinking is short working notes: goal, facts, cause, plan, check.',
       'The terminal app is now a code helper: it starts in Cipher 1 and adds /review, /explain, /fix and /tests for a file you name.',
       'The terminal can fix a file, only with your OK: it shows the change, what it is for and a reminder to check it, and changes the file only if you press y. /undo puts it back.',
@@ -3623,6 +3644,47 @@ function buildReadStep(attachment) {
   return step;
 }
 
+// While a Code answer works, a line under it says what it is doing, with a clock, like the
+// terminal's "✶ Writing… 14s · esc to stop". It removes itself when the answer is done.
+function startCodeSpinner(aiNode) {
+  if (!aiNode.classList.contains('code-turn')) return;
+  var card = aiNode.querySelector('.a-card');
+  if (!card) return;
+  var line = mk('div', 'code-spinner');
+  line.setAttribute('aria-hidden', 'true');  // the answer's own status is read out instead
+  var star = mk('span', 'code-spinner-star');
+  var label = mk('span', 'ti-label hf-live');
+  var meta = mk('span', 'code-spinner-meta');
+  line.appendChild(star);
+  line.appendChild(label);
+  line.appendChild(meta);
+  card.appendChild(line);
+  aiNode.classList.add('has-spinner');
+  var started = Date.now();
+  var reads = !!aiNode.querySelector('.code-step');
+  function tick() {
+    if (!isGenerating || !aiNode.isConnected) {
+      clearInterval(timer);
+      line.remove();
+      aiNode.classList.remove('has-spinner');
+      return;
+    }
+    var status = aiNode.querySelector('.generation-status .ti-label');
+    var statusText = status ? status.textContent.trim() : '';
+    var answer = aiNode.querySelector('.assistant-answer');
+    var writing = answer && !answer.querySelector('.generation-status') && answer.textContent.trim();
+    var word = aiNode.querySelector('.reasoning-details.thinking-active') ? 'Thinking'
+      : writing ? 'Writing'
+      : statusText && statusText !== 'Preparing a response' ? statusText.replace(/[.\u2026]+$/, '')
+      : reads ? 'Reading' : 'Working';
+    word += '\u2026';
+    if (label.textContent !== word) { label.textContent = word; syncShimmer(label); }
+    meta.textContent = Math.floor((Date.now() - started) / 1000) + 's \u00b7 Stop to cancel';
+  }
+  var timer = setInterval(tick, 250);
+  tick();
+}
+
 // Cipher answers look like a coding CLI: a timeline of steps (see .code-turn in the styles).
 function markCodeTurn(aiNode, modelId, attachment) {
   if (!isCodeModel(modelId)) return;
@@ -5333,6 +5395,7 @@ var HF = (function(){
         '</div>';
       markCodeTurn(aiNode, requestModel, attachment);
       feed.appendChild(aiNode);
+      startCodeSpinner(aiNode);
       syncShimmer(aiNode.querySelector('.ti-label'));
       feed.scrollTop = feed.scrollHeight;
 
