@@ -72,6 +72,20 @@ class FlowTests(_Folder):
         self.assertTrue(done, note)
         self.assertFalse(target.exists())
 
+    def test_a_whole_file_code_block_is_offered_with_what_a_test_run_needs(self):
+        target = self.folder / "2.py"
+        target.write_text("def add(a, b):\n    return a - b\n\nprint(add(float(input()), 2))\n")
+        self.files.read(f"fix {target}")
+        answer = ("Make add return the sum.\n\n```python\ndef add(a, b):\n    return a + b\n\n"
+                  "print(add(float(input()), 2))\n```\n\nTest it with:\n```input\n3\n```\nIt prints 5.0.")
+        [proposal] = self.files.propose(answer, [str(target)])
+        self.assertEqual(proposal["problem"], "")
+        self.assertTrue(proposal["whole"] and proposal["runnable"] and proposal["reads_input"])
+        self.assertEqual(proposal["test_input"], "3\n")
+        self.assertTrue(self.files.apply(proposal["id"])[0])
+        result = self.files.run(str(target), proposal["test_input"], [str(target)])
+        self.assertEqual((result["exit_code"], result["output"].strip()), (0, "5.0"))
+
     def test_no_leaves_everything_as_it_was_and_the_change_cannot_be_applied_later(self):
         target = self.folder / "2.py"
         self.files.read(str(target))

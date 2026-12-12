@@ -8,6 +8,9 @@ and turns it into a diff, and the terminal asks the user before writing anything
   can be changed, and only if it hasn't changed on disk since it was read.
 - Every block must match exactly one place in that file; any block that doesn't means no change
   at all to that file. Big rewrites are refused.
+- A small model often writes the whole new file as an ordinary code block instead. That is
+  offered as a rewrite of the file only when it is clearly the whole file: a finished block in
+  the file's own language, aimed at one file, that keeps every function and class the file had.
 - Never renames or deletes a file, and never runs anything. A new file is made only where the
   user named it and it didn't exist (HyperFlux Code in the desktop app), in a folder that already
   exists, never over an existing file.
@@ -50,6 +53,7 @@ class Proposal:
     blocks: int = 0
     reasons: list = field(default_factory=list)  # what each change is for, in the model's words
     kind: str = "edit"  # "edit" an existing file, or "create" a new one (desktop only, with approval)
+    whole: bool = False  # the answer wrote the whole file in a code block, not edit blocks
 
 
 def fingerprint(data: bytes) -> str:
@@ -212,12 +216,82 @@ def _blank(lines):
     return lines is None or not any(line.strip() for line in lines)
 
 
+# Finished code blocks: ```lang ... ```. The language names each file type may use.
+_CODE_BLOCK = re.compile(r"^[ \t]*```[ \t]*([\w+#.-]*)[^\n]*\n(.*?)^[ \t]*```[ \t]*$", re.MULTILINE | re.DOTALL)
+_LANGUAGES = {
+    ".py": {"python", "py", "python3"}, ".js": {"javascript", "js", "node", "nodejs"},
+    ".ts": {"typescript", "ts"}, ".html": {"html"}, ".htm": {"html"}, ".css": {"css"},
+    ".json": {"json"}, ".java": {"java"}, ".c": {"c"}, ".cpp": {"cpp", "c++"}, ".cs": {"csharp", "cs", "c#"},
+    ".go": {"go"}, ".rs": {"rust", "rs"}, ".rb": {"ruby", "rb"}, ".php": {"php"},
+}
+# Top-level functions and classes, so a block that drops some isn't taken for the whole file.
+_DEFINITIONS = {
+    ".py": re.compile(r"^(?:async\s+)?(?:def|class)\s+(\w+)", re.MULTILINE),
+    ".js": re.compile(r"^(?:export\s+)?(?:async\s+)?(?:function\s*\*?\s*(\w+)|class\s+(\w+)|(?:const|let|var)\s+(\w+)\s*=)", re.MULTILINE),
+}
+# Programs that read typed input (so a test run needs to be given some).
+_READS_INPUT = {
+    ".py": re.compile(r"\binput\s*\(|sys\.stdin|fileinput"),
+    ".js": re.compile(r"process\.stdin|readline|\bprompt\s*\("),
+}
+
+
+def _names(suffix, text):
+    pattern = _DEFINITIONS.get(suffix)
+    if not pattern:
+        return set()
+    return {next(group for group in match.groups() if group) for match in pattern.finditer(text)}
+
+
+def reads_input(path, text):
+    """Whether a program seems to wait for typed input."""
+    pattern = _READS_INPUT.get(Path(path).suffix.lower())
+    return bool(pattern and pattern.search(text))
+
+
+def test_input(answer):
+    """The lines the model gave to type when testing (a ```input block), or None."""
+    for match in _CODE_BLOCK.finditer(str(answer).replace("\r\n", "\n")):
+        if match.group(1).lower() in ("input", "stdin"):
+            return match.group(2)
+    return None
+
+
+def _whole_file_blocks(answer, files, texts):
+    """{file key: (lines, reason)} for code blocks that are clearly a whole new version of one of
+    the chat's files. Only used when the answer has no edit blocks."""
+    text = str(answer).replace("\r\n", "\n")
+    chosen = {}
+    for match in _CODE_BLOCK.finditer(text):
+        language = match.group(1).lower()
+        lines = _trim_blank_edges(match.group(2))
+        if not language or not lines:
+            continue
+        homes = [key for key in files if language in _LANGUAGES.get(Path(key).suffix.lower(), ())]
+        if len(homes) > 1:  # several files of this kind: only one the answer names just before
+            before = text[max(0, match.start() - 300):match.start()] + "\n".join(lines[:2])
+            homes = [key for key in homes if Path(key).name.casefold() in before.casefold()]
+        if len(homes) != 1:
+            continue
+        key = homes[0]
+        old = texts.get(key)
+        if old is not None and not _blank(old):
+            suffix = Path(key).suffix.lower()
+            new_text = "\n".join(lines)
+            kept = sum(1 for line in old if line.strip())
+            # The whole file keeps every function and class, and isn't a short piece of it.
+            if not _names(suffix, "\n".join(old)) <= _names(suffix, new_text) or len(lines) * 2 < kept:
+                continue
+        chosen[key] = (lines, _reason_before(text[:match.start()]))  # the last whole version wins
+    return chosen
+
+
 def find_proposals(engine, answer):
     """The changes an answer proposes, one Proposal per file, checked but not made."""
     blocks = parse_edit_blocks(answer)
     files = list(getattr(engine, "opened_files", {}) or {})
     if not blocks:
-        return []
+        return _whole_file_proposals(engine, answer, files)
     if not files:
         return [Proposal(Path("(no file)"), "no file has been read into this chat, so there is nothing to change")]
 
@@ -254,6 +328,40 @@ def find_proposals(engine, answer):
         proposals.append(Proposal(Path(files[-1]), f"{unmatched} change{'s' if unmatched != 1 else ''} didn't match "
                                   "the file's current lines exactly, so nothing was changed"))
     return proposals
+
+
+def _whole_file_proposals(engine, answer, files):
+    if not files:
+        return []
+    checked = {key: _check_file(engine, key) for key in files}
+    texts = {key: (None if data is None else _decode(data)[0].split("\n"))
+             for key, (_, data, problem) in checked.items() if not problem}
+    proposals = []
+    for key, (lines, reason) in _whole_file_blocks(answer, [key for key in files if key in texts], texts).items():
+        path, data, _problem = checked[key]
+        if data is None:
+            proposal = _build(path, None, [([], lines, reason)])
+        else:
+            old_text, bom, newline = _decode(data)
+            new_text = "\n".join(lines) + "\n"
+            if new_text.rstrip("\n") == old_text.rstrip("\n"):
+                continue  # the answer only showed the file as it is
+            proposal = _rewrite(path, data, old_text, bom, newline, new_text, reason)
+        proposal.whole = True
+        proposals.append(proposal)
+    return proposals
+
+
+def _rewrite(path, data, text, bom, newline, new_text, reason):
+    """A whole new version of an existing file, as a diff."""
+    diff = list(difflib.unified_diff(text.split("\n"), new_text.split("\n"), lineterm="", n=2))[2:]
+    added = sum(1 for line in diff if line.startswith("+"))
+    removed = sum(1 for line in diff if line.startswith("-"))
+    if added + removed > Config.MAX_NEW_FILE_LINES:
+        return Proposal(path, f"the new version changes {added + removed} lines, more than the "
+                              f"{Config.MAX_NEW_FILE_LINES} HyperFlux allows in one go; ask for a smaller change")
+    new_bytes = bom + new_text.replace("\n", newline).encode("utf-8")
+    return Proposal(path, "", data, new_bytes, "\n".join(diff), added, removed, 1, [reason])
 
 
 def _build(path, data, blocks):

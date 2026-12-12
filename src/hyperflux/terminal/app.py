@@ -228,16 +228,22 @@ def _answer_with_mentions(engine, user_input):
     return engine.query_local_llm(build_mentions_prompt(user_input, files), remember_as=user_input)
 
 
-def offer_changes(engine, answer, ask=ask_yes_no):
-    """Show each change the answer proposes and make it only if the user says yes."""
+def offer_changes(engine, answer, ask=ask_yes_no, get_input=ask_program_input):
+    """Show each change the answer proposes and make it only if the user says yes. A changed
+    .py / .js file is then run once to test it, and the real output is shown."""
     for proposal in edits.find_proposals(engine, answer):
         if proposal.problem:
             UI.render_note(f"Not changed: {proposal.path.name}: {proposal.problem}.")
             continue
         UI.render_edit(proposal)
         creating = proposal.kind == "create"
+        testable = proposal.path.suffix.lower() in runner.RUNTIMES
+        if testable:
+            UI.render_note(f"After a yes, HyperFlux runs {runner.describe_command(proposal.path)} once to test it "
+                           f"(stopped after {runner.TIME_LIMIT} s).")
+        done = False
         if ask(f"{'Create' if creating else 'Change'} {proposal.path.name}?"):
-            _, note = edits.apply(engine, proposal)
+            done, note = edits.apply(engine, proposal)
         else:
             note = (f"Not created: you said no, so there is no {proposal.path.name}." if creating
                     else f"Not changed: you said no, so {proposal.path.name} is as it was.")
@@ -245,6 +251,23 @@ def offer_changes(engine, answer, ask=ask_yes_no):
         # Tell the model what happened, so it doesn't assume the file changed (or didn't).
         if engine.chat_history:
             engine.chat_history[-1]["assistant"] += f"\n\n[{note}]"
+        if done and testable:
+            _test_after_change(engine, proposal, answer, get_input)
+
+
+def _test_after_change(engine, proposal, answer, get_input):
+    """Run a just-changed file once, with the answer's test input (or what the user types if
+    it waits for input), and show and remember what it really printed."""
+    stdin = edits.test_input(answer)
+    if stdin is None and edits.reads_input(proposal.path, proposal.new_bytes.decode("utf-8", "replace")):
+        UI.render_note(f"{proposal.path.name} waits for typed input; type what to test it with.")
+        stdin = get_input()
+    result = runner.run_file(engine, proposal.path, stdin or "")
+    UI.render_run(proposal.path, result, runner.summary(result))
+    if engine.chat_history:
+        engine.chat_history[-1]["assistant"] += (
+            f"\n[HyperFlux ran {result['command'] or proposal.path.name} to test it: {runner.summary(result)}]"
+            f"\nOutput:\n{result['output'][-4000:] or '(nothing)'}")
 
 
 def run_command(engine, argument, ask=ask_yes_no, get_input=ask_program_input):

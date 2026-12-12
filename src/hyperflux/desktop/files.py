@@ -3,7 +3,8 @@
 When a Code message names a file ("build a calculator into C:\\Projects\\calc.py"), the page asks
 the bridge to read it, so the answer can use it (or knows it doesn't exist yet). If the answer
 proposes changes, the page asks the bridge to check them (core/edits.py) and shows each one with
-Change / No buttons; only a click on Change writes it. A new file is created only if it was
+Change / No buttons; only a click on Change writes it. After a change to a .py / .js file the
+page can run it once to test it (the user sees that before clicking, and can turn it off). A new file is created only if it was
 named, didn't exist, and its folder does. The page reaches this through the bridge with the
 desktop app's private token, so a website can't.
 """
@@ -108,7 +109,12 @@ class DesktopFiles:
             for proposal in edits.find_proposals(view, answer):
                 entry = {"id": "", "path": str(proposal.path), "name": proposal.path.name, "kind": proposal.kind,
                          "problem": proposal.problem, "diff": proposal.diff, "added": proposal.added,
-                         "removed": proposal.removed, "reasons": proposal.reasons}
+                         "removed": proposal.removed, "reasons": proposal.reasons, "whole": proposal.whole,
+                         "runnable": False, "reads_input": False, "test_input": None}
+                if not proposal.problem and runner.RUNTIMES.get(proposal.path.suffix.lower()):
+                    # For the test run after a change: the model's test input, and whether it needs any.
+                    entry.update(runnable=True, test_input=edits.test_input(answer),
+                                 reads_input=edits.reads_input(proposal.path, proposal.new_bytes.decode("utf-8", "replace")))
                 if not proposal.problem:
                     entry["id"] = uuid.uuid4().hex
                     self._pending[entry["id"]] = proposal

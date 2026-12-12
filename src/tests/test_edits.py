@@ -190,10 +190,54 @@ class TerminalPathTests(_Files):
         self.app.offer_changes(self.engine, NEW_FILE, ask=lambda question: questions.append(question) or False)
         self.assertEqual(questions, ["Create 2.py?"])
         self.assertFalse(target.exists())
-        self.app.offer_changes(self.engine, NEW_FILE, ask=lambda question: True)
+        self.engine.chat_history.append({"user": "build it", "assistant": "Here it is."})
+        self.app.offer_changes(self.engine, NEW_FILE, ask=lambda question: True, get_input=lambda: "2\n3")
         self.assertEqual(target.read_text(), "a = float(input())\nb = float(input())\nprint(a + b)\n")
+        # It was tested right away, with the typed input, and the model sees the real output.
+        told = self.engine.chat_history[-1]["assistant"]
+        self.assertIn("[HyperFlux ran python 2.py to test it", told)
+        self.assertIn("5.0", told)
         self.assertIn("removed", edits.undo(self.engine))
         self.assertFalse(target.exists())
+
+
+class WholeFileTests(_Files):
+    """A small model often writes the whole new file as a code block instead of edit blocks."""
+
+    def whole(self, body, before="Adds a multiply helper."):
+        return f"{before}\n\n```python\n{body}```\n"
+
+    def test_a_complete_new_version_is_offered_as_a_rewrite(self):
+        self.read()
+        new = CODE.replace("return a - b", "return a + b") + "\ndef times(a, b):\n    return a * b\n"
+        [proposal] = edits.find_proposals(self.engine, self.whole(new))
+        self.assertEqual(proposal.problem, "")
+        self.assertTrue(proposal.whole)
+        self.assertEqual(proposal.reasons, ["Adds a multiply helper."])
+        self.assertTrue(edits.apply(self.engine, proposal)[0])
+        self.assertIn("def times", self.file.read_text())
+
+    def test_a_piece_of_the_file_is_never_taken_for_the_whole_file(self):
+        self.read()
+        self.assertEqual(edits.find_proposals(self.engine, self.whole("def times(a, b):\n    return a * b\n")), [])
+
+    def test_commands_other_languages_and_unfinished_blocks_are_ignored(self):
+        self.read()
+        self.assertEqual(edits.find_proposals(self.engine, "```powershell\npython maths.py\n```"), [])
+        self.assertEqual(edits.find_proposals(self.engine, "```python\n" + CODE), [])  # stopped half way
+        self.assertEqual(edits.find_proposals(self.engine, self.whole(CODE)), [])  # unchanged
+
+    def test_a_new_named_file_can_be_written_from_a_code_block(self):
+        target = self.folder / "calc.py"
+        edits.remember_missing(self.engine, target)
+        [proposal] = edits.find_proposals(self.engine, self.whole("print(1 + 1)\n", "A tiny calculator."))
+        self.assertEqual((proposal.kind, proposal.problem), ("create", ""))
+
+    def test_test_input_and_input_detection(self):
+        self.assertEqual(edits.test_input("Try:\n```input\n3\n+\n4\n```"), "3\n+\n4\n")
+        self.assertIsNone(edits.test_input("```python\nprint(1)\n```"))
+        self.assertTrue(edits.reads_input("a.py", "x = input('n: ')"))
+        self.assertFalse(edits.reads_input("a.py", "print(1)"))
 
 
 class PromptTests(unittest.TestCase):

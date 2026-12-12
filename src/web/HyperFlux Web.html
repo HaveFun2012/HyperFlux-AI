@@ -752,6 +752,9 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
 .code-step .code-actions button:disabled{opacity:.5;cursor:default}
 .code-step .code-note{color:var(--t2);font-size:.95em}
 .code-step .code-note.bad{color:#fbbf24}
+.code-step .code-autotest{display:flex;align-items:center;gap:7px;margin-top:8px;color:var(--t2);font-size:.92em;cursor:pointer}
+.code-step .code-autotest input{accent-color:var(--ac,#22d3ee);margin:0}
+.code-testing{color:var(--t2);font-size:.92em;padding:4px 0 0 2px}
 /* Running a file from a Code chat: an input box and a warning first, then "● Run 2.py" with
    what it printed. Only on the user's click. */
 .msg-a.code-turn .code-step.run-step::before{background:#60a5fa}
@@ -1746,6 +1749,7 @@ var releaseNotes = [
       'HyperFlux and HyperFlux Code: switch at the top of the sidebar. Code uses only Cipher 1 and keeps its own chats.',
       'HyperFlux Code reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
       'Run a .py or .js file from a Code chat with the Run button (/run in the terminal): output in the chat, stopped after 15 s, and Ask Cipher 1 to fix if it fails.',
+      'After you approve a change to a .py or .js file, HyperFlux Code tests it once and shows the real output. A whole file written as a code block is offered as a Rewrite.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
       'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
       'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
@@ -2881,7 +2885,7 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
     var formatted =
       format.open(role) + (showPicture ? visualPlaceholders(message.attachment) : '') +
       (i === historySound ? soundPlaceholder(message.attachment) : '') +
-      String(message.content || '').replace(TRAILING_END, '') +
+      String(message.content || '').replace(TRAILING_END, '') + codeNotes(message) +
       formatAttachmentContext(message.attachment, showPicture) +
       format.close;
     if (usedChars + formatted.length > historyBudget) break;
@@ -2892,6 +2896,28 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
   if (currentPicture) promptImage = attachment;
 
   return systemTurn + history.reverse().join('') + currentTurn;
+}
+
+// What happened after a Code answer (changes made or refused, test runs and their real output),
+// so the next answer knows instead of guessing.
+function codeNotes(message) {
+  if (!message || message.role !== 'ai') return '';
+  var notes = [];
+  function runNote(run) {
+    if (!run || !run.summary) return;
+    var output = String(run.output || '');
+    if (output.length > 1500) output = '\u2026' + output.slice(-1500);
+    notes.push('[HyperFlux ran ' + (run.command || run.name) + (run.input ? ' with input ' + JSON.stringify(run.input) : '') + ': ' + run.summary + ']' +
+      (run.problem ? '' : '\nOutput:\n' + (output || '(nothing)')));
+  }
+  (message.files || []).forEach(function(file) { (file.runs || []).forEach(runNote); });
+  (message.edits || []).forEach(function(record) {
+    if (record.problem) notes.push('[Not changed: ' + record.name + ': ' + record.problem + '.]');
+    else if (record.outcome === 'waiting') notes.push('[The change to ' + record.name + ' was not approved yet.]');
+    else if (record.note) notes.push('[' + record.note + ']');
+    (record.runs || []).forEach(runNote);
+  });
+  return notes.length ? '\n\n' + notes.join('\n') : '';
 }
 
 // isCurrent: the message being sent now (its picture goes in "images" instead).
@@ -3700,10 +3726,12 @@ function buildIoStep(verbText, nameText, rows) {
 // Change (or Create). A follow-up message without a path reuses the chat's last files.
 // Keep the edit block format in step with EDIT_FORMAT in hyperflux/core/prompts.py.
 var CODE_FILE_RULES = "Files: when the user names a file path, HyperFlux reads it before you answer and includes it after their message (or says it doesn't exist yet). To change that file, or to write it when it is new or empty, use edit blocks. HyperFlux shows each change to the user and writes it only if they click Change or Create, so never claim a file was changed or created. On the line just before each edit block, say in one sentence what that change is for. Keep changes small, and only propose them when the user asks for code in a file.\n" +
-  "Running: you can't run anything. The user can click Run on a .py or .js file from this chat to run it (HyperFlux runs only python or node on that file); never claim you ran or tested code, and when you suggest testing, say what to type and what it should print.\n" +
+  "Running: you can't run anything. After the user approves a change to a .py or .js file, HyperFlux runs it once to test it and shows the real output; the user can also click Run (HyperFlux runs only python or node on that file). Never claim you ran or tested code, or what it printed.\n" +
   "Edit block format: for each change, copy the exact lines to replace from the file (a few whole lines, enough to be unique), then the new lines:\n" +
   "One sentence: what this change is for.\n<<<<<<< SEARCH\nexact lines from the file\n=======\nthe new lines\n>>>>>>> REPLACE\n" +
-  "For a new or empty file, leave the SEARCH part empty and put the whole file in the new lines.";
+  "For a new or empty file, leave the SEARCH part empty and put the whole file in the new lines.\n" +
+  "Or, for a new file or a bigger change, write the complete new file in one code block in its language (```python), the whole file and never a part of it.\n" +
+  "If the program reads typed input, add an ```input block with the lines to type for a quick test, one per line, and say what it should print.";
 
 function codeFilesAvailable() { return activeSpace === 'code' && !!bridgeToken(); }
 
@@ -3814,7 +3842,7 @@ function buildEditStep(record, onChange) {
   var step = mk('div', 'code-step edit-step' + (record.problem ? ' refused' : ''));
   var head = mk('div', 'code-step-head');
   var verb = mk('b');
-  verb.textContent = record.problem ? 'Not changed' : (creating ? 'Create' : 'Edit');
+  verb.textContent = record.problem ? 'Not changed' : (creating ? 'Create' : record.whole ? 'Rewrite' : 'Edit');
   var name = mk('span');
   name.textContent = record.name || 'file';
   head.append(verb, name);
@@ -3860,6 +3888,21 @@ function buildEditStep(record, onChange) {
   var warning = mk('div', 'code-warn');
   warning.textContent = 'Check the ' + (creating ? 'new file' : 'change') + ' before you say yes: a small model can be wrong, even when it sounds sure. Undo puts it back.';
   step.appendChild(warning);
+  // Testing after the change: said before the click, and can be turned off (remembered).
+  var testable = record.runnable && isRunnableFile(record.path) && codeFilesAvailable();
+  var testBox = null;
+  if (testable && record.outcome === 'waiting') {
+    var testLine = mk('label', 'code-autotest');
+    testBox = mk('input');
+    testBox.type = 'checkbox';
+    testBox.checked = autoTestOn();
+    testBox.onchange = function() { localStorage.setItem('hfx_autotest', testBox.checked ? 'on' : 'off'); };
+    var testText = mk('span');
+    testText.textContent = 'Then test it: run ' + runCommandText(record.path) + ' once (stopped after 15 s)' +
+      (record.test_input != null ? ', typing the answer\u2019s test input' : record.reads_input ? '; it asks for input, so you type that first' : '');
+    testLine.append(testBox, testText);
+    step.appendChild(testLine);
+  }
   var actions = mk('div', 'code-actions');
   step.appendChild(actions);
 
@@ -3901,8 +3944,11 @@ function buildEditStep(record, onChange) {
     else if (action === 'decline') record.outcome = 'declined';
     else if (result.done) record.outcome = 'undone';
     record.note = result.note || '';
+    var test = action === 'apply' && result.done && testable && testBox && testBox.checked;
+    if (testBox) testBox.closest('label').remove();
     show();
     if (onChange) onChange();
+    if (test) testAfterChange(step, record, onChange);
   }
   show();
   if (record.runs && record.runs.length) {
@@ -3922,9 +3968,46 @@ function runCommandText(path) {
   return (/\.py$/i.test(name) ? 'python ' : 'node ') + name;
 }
 
+function autoTestOn() { return localStorage.getItem('hfx_autotest') !== 'off'; }
+
+// Asks the bridge to run a chat file; returns the run record (saved in owner.runs).
+async function requestRun(path, input, auto) {
+  var sess = sessions.find(function(item) { return item.id === currentSessionId; }) || {};
+  var result;
+  try {
+    result = await filesRequest('run', {path: path, input: input, paths: sess.codeFiles || [path]});
+  } catch (error) {
+    result = {problem: error.message, summary: 'Not run: ' + error.message, output: ''};
+  }
+  return Object.assign({path: path, name: String(path).split(/[\\/]/).pop(), input: input, auto: !!auto}, result);
+}
+
+function lastRunAfter(step) {
+  var last = step;
+  while (last.nextElementSibling && /\b(run-step|code-run-panel|code-testing)\b/.test(last.nextElementSibling.className)) last = last.nextElementSibling;
+  return last;
+}
+
+// Right after an approved change: run the file once and show what it really printed. A program
+// that waits for typed input and has no test input gets the input box instead.
+async function testAfterChange(step, record, onChange) {
+  if (record.test_input == null && record.reads_input) {
+    openRunPanel(lastRunAfter(step), record.path, record, onChange,
+      record.name + ' waits for typed input, so it wasn\u2019t tested yet. Type what to enter, one answer per line, then Run.');
+    return;
+  }
+  var waiting = mk('div', 'code-testing');
+  waiting.textContent = 'Testing ' + record.name + '\u2026 ' + runCommandText(record.path);
+  lastRunAfter(step).after(waiting);
+  var run = await requestRun(record.path, record.test_input || '', true);
+  record.runs = (record.runs || []).concat([run]);
+  waiting.replaceWith(buildRunStep(run));
+  if (onChange) onChange();
+}
+
 function buildRunStep(run) {
   var failed = !!run.problem || run.timed_out || run.exit_code !== 0;
-  var step = buildIoStep('Run', run.name || '', [['IN', run.command ? run.command + '   (in ' + run.folder + ')' : run.name || '']]
+  var step = buildIoStep(run.auto ? 'Test' : 'Run', run.name || '', [['IN', run.command ? run.command + '   (in ' + run.folder + ')' : run.name || '']]
     .concat(run.input ? [['INPUT', run.input.replace(/\n/g, ' ⏎ ')]] : []).concat([['OUT', run.summary || '']]));
   step.classList.add('run-step');
   if (failed) step.classList.add('failed');
@@ -3951,9 +4034,14 @@ function buildRunStep(run) {
 
 // Opens the input box under `after`; on Run, asks the bridge and adds a Run step. owner.runs keeps
 // the results (saved with the chat).
-function openRunPanel(after, path, owner, onChange) {
+function openRunPanel(after, path, owner, onChange, why) {
   if (after.nextElementSibling && after.nextElementSibling.classList.contains('code-run-panel')) return;
   var panel = mk('div', 'code-run-panel');
+  if (why) {
+    var reason = mk('div', 'code-note');
+    reason.textContent = why;
+    panel.appendChild(reason);
+  }
   var warn = mk('div', 'code-warn');
   warn.textContent = 'This runs ' + runCommandText(path) + ' in its folder on your PC, with your permissions, and stops it after 15 s. Only run code you have checked.';
   var input = mk('textarea');
@@ -3969,14 +4057,7 @@ function openRunPanel(after, path, owner, onChange) {
   go.onclick = async function() {
     go.disabled = cancel.disabled = true;
     go.textContent = 'Running…';
-    var sess = sessions.find(function(item) { return item.id === currentSessionId; }) || {};
-    var result;
-    try {
-      result = await filesRequest('run', {path: path, input: input.value, paths: sess.codeFiles || [path]});
-    } catch (error) {
-      result = {problem: error.message, summary: 'Not run: ' + error.message, output: ''};
-    }
-    var run = Object.assign({path: path, name: String(path).split(/[\\/]/).pop(), input: input.value}, result);
+    var run = await requestRun(path, input.value, !!why);
     owner.runs = (owner.runs || []).concat([run]);
     var step = buildRunStep(run);
     panel.replaceWith(step);
@@ -3993,17 +4074,13 @@ function addRunButton(actions, step, path, owner, onChange) {
   var run = mk('button');
   run.type = 'button';
   run.textContent = 'Run ' + String(path).split(/[\\/]/).pop();
-  run.onclick = function() {
-    var last = step;
-    while (last.nextElementSibling && last.nextElementSibling.classList.contains('run-step')) last = last.nextElementSibling;
-    openRunPanel(last, path, owner, onChange);
-  };
+  run.onclick = function() { openRunPanel(lastRunAfter(step), path, owner, onChange); };
   actions.appendChild(run);
 }
 
 // After a Code answer: ask the bridge to check the changes it proposes, and show each one.
 async function offerFileChanges(aiNode, sess, message, reply) {
-  if (!codeFilesAvailable() || !(sess.codeFiles || []).length || !/<{5,9}[ \t]*SEARCH/.test(reply)) return;
+  if (!codeFilesAvailable() || !(sess.codeFiles || []).length || !/<{5,9}[ \t]*SEARCH|```/.test(reply)) return;
   var data;
   try {
     data = await filesRequest('propose', {answer: reply, paths: sess.codeFiles});
