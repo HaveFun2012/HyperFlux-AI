@@ -212,20 +212,57 @@ class WholeFileTests(_Files):
         new = CODE.replace("return a - b", "return a + b") + "\ndef times(a, b):\n    return a * b\n"
         [proposal] = edits.find_proposals(self.engine, self.whole(new))
         self.assertEqual(proposal.problem, "")
-        self.assertTrue(proposal.whole)
+        written = proposal.new_bytes.decode()
+        self.assertIn("return a + b", written)
+        self.assertIn("def twice(x)", written)
         self.assertEqual(proposal.reasons, ["Adds a multiply helper."])
         self.assertTrue(edits.apply(self.engine, proposal)[0])
         self.assertIn("def times", self.file.read_text())
 
     def test_a_piece_of_the_file_is_never_taken_for_the_whole_file(self):
         self.read()
-        self.assertEqual(edits.find_proposals(self.engine, self.whole("def times(a, b):\n    return a * b\n")), [])
+        [proposal] = edits.find_proposals(self.engine, self.whole("def times(a, b):\n    return a * b\n"))
+        self.assertFalse(proposal.whole)  # added next to add() and twice(), which stay
+        self.assertIn("def add(a, b)", proposal.new_bytes.decode())
+        self.assertIn("def times(a, b)", proposal.new_bytes.decode())
 
     def test_commands_other_languages_and_unfinished_blocks_are_ignored(self):
         self.read()
         self.assertEqual(edits.find_proposals(self.engine, "```powershell\npython maths.py\n```"), [])
         self.assertEqual(edits.find_proposals(self.engine, "```python\n" + CODE), [])  # stopped half way
-        self.assertEqual(edits.find_proposals(self.engine, self.whole(CODE)), [])  # unchanged
+        [same] = edits.find_proposals(self.engine, self.whole(CODE))  # unchanged: said so, not silent
+        self.assertIn("the same as what is already in maths.py", same.problem)
+
+    def test_python_functions_are_put_in_place_by_name_and_nothing_else_is_dropped(self):
+        self.file.write_text("import os\n\n\ndef add(a, b):\n    return a - b\n\n\nif __name__ == '__main__':\n"
+                             "    print(add(1, 2))\n", newline="\n")
+        self.read()
+        answer = self.whole("import math\n\ndef add(a, b):\n    return a + b\n\ndef times(a, b):\n    return a * b\n")
+        [proposal] = edits.find_proposals(self.engine, answer)
+        self.assertEqual((proposal.problem, proposal.whole), ("", False))
+        self.assertEqual(proposal.new_bytes.decode(), "import os\nimport math\n\n\ndef add(a, b):\n    return a + b\n\n\n"
+                         "def times(a, b):\n    return a * b\n\n\nif __name__ == '__main__':\n    print(add(1, 2))\n")
+
+    def test_a_piece_that_is_not_whole_functions_says_so_and_offers_to_ask_again(self):
+        self.read()
+        [note] = edits.find_proposals(self.engine, self.whole("x = add(1, 2)\ny = twice(x)\nprint(x, y)\n"))
+        self.assertTrue(note.retry)
+        self.assertIn("only part of maths.py", note.problem)
+
+    def test_a_whole_script_keeps_its_imports_and_main_guard_or_is_not_taken(self):
+        script = "import sys\n\n\ndef add(a, b):\n    return a - b\n\n\nif __name__ == '__main__':\n    print(add(1, 2))\n"
+        self.file.write_text(script, newline="\n")
+        self.read()
+        [rewrite] = edits.find_proposals(self.engine, self.whole(script.replace("a - b", "a + b")))
+        self.assertTrue(rewrite.whole and not rewrite.problem)
+        [note] = edits.find_proposals(self.engine, self.whole("def add(a, b):\n    return a + b\n\nprint(add(1, 2))\n"))
+        self.assertTrue(note.retry)  # it would drop the import and the main guard
+
+    def test_the_reason_is_not_the_file_name_line(self):
+        self.read()
+        new = CODE.replace("return a - b", "return a + b")
+        [proposal] = edits.find_proposals(self.engine, self.whole(new, "Fix add.\n\nC:\\Projects\\maths.py"))
+        self.assertEqual(proposal.reasons, ["Fix add."])
 
     def test_a_new_named_file_can_be_written_from_a_code_block(self):
         target = self.folder / "calc.py"

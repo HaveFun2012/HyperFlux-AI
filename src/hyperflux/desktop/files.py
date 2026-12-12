@@ -109,7 +109,7 @@ class DesktopFiles:
             for proposal in edits.find_proposals(view, answer):
                 entry = {"id": "", "path": str(proposal.path), "name": proposal.path.name, "kind": proposal.kind,
                          "problem": proposal.problem, "diff": proposal.diff, "added": proposal.added,
-                         "removed": proposal.removed, "reasons": proposal.reasons, "whole": proposal.whole,
+                         "removed": proposal.removed, "reasons": proposal.reasons, "whole": proposal.whole, "retry": proposal.retry,
                          "runnable": False, "reads_input": False, "test_input": None}
                 if not proposal.problem and runner.RUNTIMES.get(proposal.path.suffix.lower()):
                     # For the test run after a change: the model's test input, and whether it needs any.

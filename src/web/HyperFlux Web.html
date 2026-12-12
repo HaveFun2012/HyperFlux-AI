@@ -705,13 +705,14 @@ body.hf-generating .space-switch button:not(.active){opacity:.45;cursor:not-allo
 body:not(.space-code) .model-opt[data-model="cipher"]{display:none}
 body.space-code .model-col:first-child .model-opt:not([data-model="cipher"]),
 body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .model-col:first-child .model-menu-note{display:none}
-/* HyperFlux Code's star (· ✢ ✶ ✻ ✽ from the terminal): grows and shrinks, bobbing in step with it. */
+/* HyperFlux Code's star (· ✢ ✶ ✻ ✽ from the terminal): grows and shrinks, bobbing in step with it.
+   A 1.6 s cycle: 8 frames of 125 ms (1 s), then it rests as "·" for 0.6 s before repeating. */
 @keyframes hfCodeGlyph{
-  0%{content:"\00B7"}12.5%{content:"\2722"}25%{content:"\2736"}37.5%{content:"\273B"}
-  50%{content:"\273D"}62.5%{content:"\273B"}75%{content:"\2736"}87.5%{content:"\2722"}100%{content:"\00B7"}}
-/* The bob jumps with the star's 8 frames (125 ms each, the same 1 s cycle):
-   down, down, up, up, down, up, up, down, then again. */
-@keyframes hfCodeBob{0%,12.5%{transform:translateY(2px)}25%,37.5%{transform:translateY(-3px)}50%{transform:translateY(2px)}62.5%,75%{transform:translateY(-3px)}87.5%,100%{transform:translateY(2px)}}
+  0%{content:"\00B7"}7.8125%{content:"\2722"}15.625%{content:"\2736"}23.4375%{content:"\273B"}
+  31.25%{content:"\273D"}39.0625%{content:"\273B"}46.875%{content:"\2736"}54.6875%{content:"\2722"}62.5%,100%{content:"\00B7"}}
+/* The bob jumps with the star's 8 frames: down, down, up, up, down, up, up, down, then stays
+   down through the 0.6 s rest. */
+@keyframes hfCodeBob{0%,7.8125%{transform:translateY(2px)}15.625%,23.4375%{transform:translateY(-3px)}31.25%{transform:translateY(2px)}39.0625%,46.875%{transform:translateY(-3px)}54.6875%,100%{transform:translateY(2px)}}
 /* The spinner line under a working Code answer, like the terminal's: the star sits in the
    timeline's dot column, changing shape and bobbing; the word shimmers; the clock counts. */
 .msg-a.code-turn .code-spinner{position:relative;display:flex;align-items:baseline;gap:8px;margin-top:10px;
@@ -719,7 +720,7 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
 .msg-a.code-turn .code-spinner-star{position:absolute;left:-25px;top:-.1em;width:16px;text-align:center;
   color:var(--ac3);font:700 16px/1.4 var(--font);font-variant-emoji:text}
 .msg-a.code-turn .code-spinner-star::before{content:"\00B7";display:inline-block;
-  animation:hfCodeGlyph 1s step-end infinite,hfCodeBob 1s step-end infinite}
+  animation:hfCodeGlyph 1.6s step-end infinite,hfCodeBob 1.6s step-end infinite}
 .msg-a.code-turn .code-spinner .ti-label{color:var(--t2);font-weight:600}
 .msg-a.code-turn .code-spinner-meta{font-family:var(--mono);font-size:.88em;color:var(--t3)}
 .msg-a.code-turn.has-spinner .generation-status{display:none}
@@ -1749,7 +1750,7 @@ var releaseNotes = [
       'HyperFlux and HyperFlux Code: switch at the top of the sidebar. Code uses only Cipher 1 and keeps its own chats.',
       'HyperFlux Code reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
       'Run a .py or .js file from a Code chat with the Run button (/run in the terminal): output in the chat, stopped after 15 s, and Ask Cipher 1 to fix if it fails.',
-      'After you approve a change to a .py or .js file, HyperFlux Code tests it once and shows the real output. A whole file written as a code block is offered as a Rewrite.',
+      'After you approve a change to a .py or .js file, HyperFlux Code tests it once and shows the real output. Code written as a plain code block (the whole file, or Python functions) can be applied too, and HyperFlux says when there is nothing to change.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
       'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
       'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
@@ -3851,6 +3852,17 @@ function buildEditStep(record, onChange) {
     var why = mk('div', 'code-note bad');
     why.textContent = record.problem.charAt(0).toUpperCase() + record.problem.slice(1) + '.';
     step.appendChild(why);
+    if (record.retry && record.path) {
+      var again = mk('div', 'code-actions');
+      var ask = mk('button', 'primary');
+      ask.type = 'button';
+      ask.textContent = 'Ask Cipher 1 for the whole change';
+      ask.onclick = function() {
+        HF.go('Write that change to ' + record.path + ' as edit blocks, or as the complete file in one code block, so HyperFlux can apply it.');
+      };
+      again.appendChild(ask);
+      step.appendChild(again);
+    }
     return step;
   }
   var plus = mk('span', 'code-plus');

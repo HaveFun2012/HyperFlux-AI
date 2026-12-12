@@ -11,12 +11,16 @@ and turns it into a diff, and the terminal asks the user before writing anything
 - A small model often writes the whole new file as an ordinary code block instead. That is
   offered as a rewrite of the file only when it is clearly the whole file: a finished block in
   the file's own language, aimed at one file, that keeps every function and class the file had.
+  In Python, a block made only of whole functions or classes (and imports) replaces the ones with
+  the same names, and adds new ones. Code that matches the file as it is offers nothing, and the
+  user is told so instead of seeing nothing at all.
 - Never renames or deletes a file, and never runs anything. A new file is made only where the
   user named it and it didn't exist (HyperFlux Code in the desktop app), in a folder that already
   exists, never over an existing file.
 - Keeps a copy of the file before each change, so /undo can put it back.
 """
 
+import ast
 import difflib
 import hashlib
 import os
@@ -54,6 +58,7 @@ class Proposal:
     reasons: list = field(default_factory=list)  # what each change is for, in the model's words
     kind: str = "edit"  # "edit" an existing file, or "create" a new one (desktop only, with approval)
     whole: bool = False  # the answer wrote the whole file in a code block, not edit blocks
+    retry: bool = False  # the answer showed code that can't be applied: offer to ask for a change
 
 
 def fingerprint(data: bytes) -> str:
@@ -126,13 +131,17 @@ def _reason_before(text):
     """The last line of prose before an edit block: its purpose. Not a fence or another block."""
     for line in reversed(text.split("\n")):
         line = line.strip()
-        if not line or line.startswith("```"):
+        if not line or line.startswith("```") or _JUST_A_NAME.match(line.strip("`*_ :")):
             continue
         if re.match(r"^(?:>{5,9}|<{5,9}|={5,9})", line):
             return ""  # straight after another block: nothing said about this one
         line = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", line)  # list markers
         return line.replace("**", "").strip().rstrip(":").strip()
     return ""
+
+
+# A line that only names the file ("C:\\Projects\\2.py", "File: calc.py"): not a reason.
+_JUST_A_NAME = re.compile(r"^(?:file:?\s*)?(?:[A-Za-z]:)?[^\s]*[\\/]?[^\s\\/]+\.\w{1,10}$", re.IGNORECASE)
 
 
 def _trim_blank_edges(text):
@@ -243,6 +252,15 @@ def _names(suffix, text):
     return {next(group for group in match.groups() if group) for match in pattern.finditer(text)}
 
 
+def _anchors(suffix, lines):
+    """Lines a whole new version of the file must still have: Python's top-level imports and
+    its `if __name__ == "__main__":` line."""
+    if suffix != ".py":
+        return set()
+    return {line.strip() for line in lines
+            if re.match(r"^(?:import\s|from\s+\S+\s+import\s|if\s+__name__\s*==)", line)}
+
+
 def reads_input(path, text):
     """Whether a program seems to wait for typed input."""
     pattern = _READS_INPUT.get(Path(path).suffix.lower())
@@ -258,10 +276,12 @@ def test_input(answer):
 
 
 def _whole_file_blocks(answer, files, texts):
-    """{file key: (lines, reason)} for code blocks that are clearly a whole new version of one of
-    the chat's files. Only used when the answer has no edit blocks."""
+    """({file key: (lines, reason, how)}, {file key: note}) for code blocks aimed at one of the
+    chat's files. how is "whole" (a whole new version) or "merged" (Python functions put in place
+    by name). The notes say why a block aimed at a file gives no change. Only used when the
+    answer has no edit blocks."""
     text = str(answer).replace("\r\n", "\n")
-    chosen = {}
+    chosen, notes = {}, {}
     for match in _CODE_BLOCK.finditer(text):
         language = match.group(1).lower()
         lines = _trim_blank_edges(match.group(2))
@@ -275,15 +295,84 @@ def _whole_file_blocks(answer, files, texts):
             continue
         key = homes[0]
         old = texts.get(key)
+        reason = _reason_before(text[:match.start()])
+        how = "whole"
         if old is not None and not _blank(old):
             suffix = Path(key).suffix.lower()
             new_text = "\n".join(lines)
             kept = sum(1 for line in old if line.strip())
-            # The whole file keeps every function and class, and isn't a short piece of it.
-            if not _names(suffix, "\n".join(old)) <= _names(suffix, new_text) or len(lines) * 2 < kept:
+            # A Python block of only functions / classes / imports is put in place by name, which
+            # never drops the rest of the file. Anything else must be the whole file: it keeps
+            # every function, class and (Python) import and main guard, and isn't a short piece.
+            merged = _merge_python(old, lines) if suffix == ".py" else None
+            if merged is not None:
+                lines, how = merged, "merged"
+            elif not _names(suffix, "\n".join(old)) <= _names(suffix, new_text) or len(lines) * 2 < kept \
+                    or not _anchors(suffix, old) <= {line.strip() for line in lines}:
+                if len(lines) >= 3 and key not in chosen:
+                    notes[key] = notes.get(key) or "piece"
                 continue
-        chosen[key] = (lines, _reason_before(text[:match.start()]))  # the last whole version wins
-    return chosen
+            if [line.rstrip() for line in lines] == [line.rstrip() for line in _trim_blank_edges("\n".join(old))]:
+                if key not in chosen:
+                    notes[key] = "same"
+                continue
+        chosen[key] = (lines, reason, how)  # the last version wins
+        notes.pop(key, None)
+    return chosen, notes
+
+
+def _merge_python(old_lines, block_lines):
+    """The file with the block's whole top-level functions and classes put in place of the ones
+    with the same names (new ones go before `if __name__ == ...`, or at the end), and its imports
+    added if missing. None when the block is anything else, or either part isn't valid Python."""
+    try:
+        old_tree = ast.parse("\n".join(old_lines))
+        new_tree = ast.parse("\n".join(block_lines))
+    except (SyntaxError, ValueError):
+        return None
+    body = new_tree.body
+    allowed = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom)
+    if not body or not all(isinstance(node, allowed) for node in body) or \
+            not any(isinstance(node, allowed[:3]) for node in body):
+        return None
+
+    def span(node):  # 0-based [start, end) lines, decorators included
+        start = min([node.lineno] + [item.lineno for item in getattr(node, "decorator_list", [])]) - 1
+        return start, node.end_lineno
+
+    existing = {node.name: span(node) for node in old_tree.body if isinstance(node, allowed[:3])}
+    result = list(old_lines)
+    replacements, additions, imports = [], [], []
+    for node in body:
+        start, end = span(node)
+        piece = block_lines[start:end]
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if not any(line.strip() == piece[0].strip() for line in old_lines):
+                imports.extend(piece)
+        elif node.name in existing:
+            replacements.append((existing[node.name], piece))
+        else:
+            additions.append(piece)
+    # From the bottom up, so earlier line numbers stay right.
+    for (start, end), piece in sorted(replacements, key=lambda item: item[0][0], reverse=True):
+        result[start:end] = piece
+    if additions:
+        main = next((node for node in reversed(old_tree.body) if isinstance(node, ast.If)
+                     and "__name__" in ast.unparse(node.test)), None)
+        offset = sum(len(piece) - (end - start) for (start, end), piece in replacements
+                     if main is not None and start < main.lineno - 1)
+        at = (main.lineno - 1 + offset) if main is not None else len(result)
+        added = [line for piece in additions for line in piece + ["", ""]][:-2]
+        end = at
+        while at > 0 and not result[at - 1].strip():
+            at -= 1
+        while end < len(result) and not result[end].strip():
+            end += 1
+        result[at:end] = ([""] * 2 if at else []) + added + ([""] * 2 if end < len(result) else [])
+    if imports:
+        last = max((node.end_lineno for node in old_tree.body if isinstance(node, (ast.Import, ast.ImportFrom))), default=0)
+        result[last:last] = imports + ([] if last else [""])
+    return _trim_blank_edges("\n".join(result))
 
 
 def find_proposals(engine, answer):
@@ -337,7 +426,16 @@ def _whole_file_proposals(engine, answer, files):
     texts = {key: (None if data is None else _decode(data)[0].split("\n"))
              for key, (_, data, problem) in checked.items() if not problem}
     proposals = []
-    for key, (lines, reason) in _whole_file_blocks(answer, [key for key in files if key in texts], texts).items():
+    chosen, notes = _whole_file_blocks(answer, [key for key in files if key in texts], texts)
+    for key, why in notes.items():
+        name = Path(key).name
+        if why == "same":
+            proposals.append(Proposal(Path(key), f"the code in the answer is the same as what is already in {name}, "
+                                                 "so there is nothing to change"))
+        else:
+            proposals.append(Proposal(Path(key), f"the answer shows only part of {name}, not as a change HyperFlux "
+                                                 "can apply (an edit block or the whole file)", retry=True))
+    for key, (lines, reason, how) in chosen.items():
         path, data, _problem = checked[key]
         if data is None:
             proposal = _build(path, None, [([], lines, reason)])
@@ -347,7 +445,7 @@ def _whole_file_proposals(engine, answer, files):
             if new_text.rstrip("\n") == old_text.rstrip("\n"):
                 continue  # the answer only showed the file as it is
             proposal = _rewrite(path, data, old_text, bom, newline, new_text, reason)
-        proposal.whole = True
+        proposal.whole = how == "whole"
         proposals.append(proposal)
     return proposals
 
