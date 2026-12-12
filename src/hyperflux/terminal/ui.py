@@ -336,10 +336,12 @@ class UI:
         """A proposed change: "● Edit  app.py  +2 −1", then the diff in a box (red lines go,
         green lines come in). Nothing is written until the user says yes."""
         head = Text()
-        head.append("Edit", style="bold white")
+        creating = proposal.kind == "create"
+        head.append("Create" if creating else "Edit", style="bold white")
         head.append(f"  {proposal.path.name}", style="dim")
         head.append(f"  +{proposal.added}", style="success")
-        head.append(f" −{proposal.removed}", style="error")
+        if not creating:
+            head.append(f" −{proposal.removed}", style="error")
         body = Text()
         for index, line in enumerate(proposal.diff.split("\n")):
             style = ("#86EFAC" if line.startswith("+") else "#FCA5A5" if line.startswith("-")
@@ -356,7 +358,7 @@ class UI:
             purpose.append(("\n" if reasons else "") + "The answer didn't say what "
                            + ("one of these changes" if reasons else "this change") + " is for. Read the diff closely.",
                            style="note")
-        warning = Text("Check the change before you say yes: a small model can be wrong, even when it "
+        warning = Text(f"Check the {'new file' if creating else 'change'} before you say yes: a small model can be wrong, even when it "
                        "sounds sure. /undo puts the file back.", style="note")
         UI.show(_Step(Text("●", style="note"),
                       Group(head, Text(str(proposal.path), style="dim"), purpose,

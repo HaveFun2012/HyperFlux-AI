@@ -159,6 +159,43 @@ class ApprovalTests(_Files):
             self.assertFalse(ask_yes_no("Change maths.py?"))
 
 
+NEW_FILE = ("A calculator that adds two numbers.\n<<<<<<< SEARCH\n=======\n"
+            "a = float(input())\nb = float(input())\nprint(a + b)\n>>>>>>> REPLACE")
+
+
+class TerminalPathTests(_Files):
+    """A full path typed in a terminal message is read; a new one can be created on y."""
+
+    def setUp(self):
+        super().setUp()
+        from hyperflux.terminal import app
+        self.app = app
+        show = mock.patch.object(app.UI, "show")
+        show.start()
+        self.addCleanup(show.stop)
+
+    def test_a_typed_path_to_an_existing_file_is_read(self):
+        [entry] = self.app.named_files(self.engine, f"fix the bug in {self.file} please")
+        self.assertIn("return a - b", entry["content"])
+        self.assertIn(edits.file_key(self.file), self.engine.opened_files)
+
+    def test_a_typed_path_to_a_new_file_is_created_only_on_yes(self):
+        target = self.folder / "2.py"
+        [entry] = self.app.named_files(self.engine, f"Can you build a simple calculator into {target}")
+        self.assertTrue(entry["missing"])
+        self.assertIn("not there yet", self.app._read_summary(entry))
+        from hyperflux.core.commands import build_mentions_prompt
+        self.assertIn("does not exist yet", build_mentions_prompt("build it", [entry]))
+        questions = []
+        self.app.offer_changes(self.engine, NEW_FILE, ask=lambda question: questions.append(question) or False)
+        self.assertEqual(questions, ["Create 2.py?"])
+        self.assertFalse(target.exists())
+        self.app.offer_changes(self.engine, NEW_FILE, ask=lambda question: True)
+        self.assertEqual(target.read_text(), "a = float(input())\nb = float(input())\nprint(a + b)\n")
+        self.assertIn("removed", edits.undo(self.engine))
+        self.assertFalse(target.exists())
+
+
 class PromptTests(unittest.TestCase):
     def test_the_model_is_told_the_format_and_to_say_what_each_change_and_command_is_for(self):
         prompt = build_system_instruction(build_capabilities("test"))

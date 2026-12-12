@@ -28,6 +28,7 @@ from hyperflux.core.commands import (
 )
 from hyperflux.core.engine import HyperFluxEngine, _thought_label
 from hyperflux.core.models import get_model
+from hyperflux.desktop.files import find_named_paths
 from hyperflux.search.bridge import search_bridge_is_running, start_search_bridge
 from hyperflux.terminal.catalog import help_text, matching_commands
 from hyperflux.terminal.keyboard import ask_yes_no, read_user_input
@@ -187,18 +188,41 @@ def _header(engine, server_ok=True):
 
 def _read_summary(entry):
     """The "⎿" line for a file that was read: its size, or why it wasn't."""
+    if entry.get("missing"):
+        return "not there yet · it can be created if you say yes"
     if entry["problem"]:
         return entry["problem"]
     lines = entry["content"].count("\n") + 1
     return f"{lines:,} line{'s' if lines != 1 else ''}" + (" · cut to fit the memory" if entry["truncated"] else "")
 
 
+def named_files(engine, text, skip=()):
+    """Full paths typed in a message ("build a calculator into C:\\Projects\\calc.py"), read like
+    @files. One that doesn't exist yet, in a folder that does, is noted so the answer may offer
+    to create it (only if the user says yes)."""
+    found = [typed for typed in find_named_paths(text)
+             if str(Path(typed)).casefold() not in {str(path).casefold() for path in skip}]
+    files = []
+    for typed in found:
+        path = Path(typed)
+        entry = {"name": typed, "path": path, "content": "", "truncated": False, "problem": "", "missing": False}
+        if path.exists():
+            entry["content"], entry["truncated"], entry["problem"] = read_to_fit(engine, path, max(1, len(found)))
+        else:
+            why = edits.remember_missing(engine, path)
+            entry["missing"] = not why
+            entry["problem"] = "" if not why else f"not found, and it can't be created: {why}"
+        files.append(entry)
+    return files
+
+
 def _answer_with_mentions(engine, user_input):
-    """A message with @files: read them (shown as action lines), then ask about them."""
-    files = mentioned_files(engine, user_input)
+    """A message with @files or full paths: read them (shown as action lines), then ask about them."""
+    files = mentioned_files(engine, user_input) if find_mentions(user_input) else []
+    files += named_files(engine, user_input, skip=[entry["path"] for entry in files])
     for entry in files:
         UI.render_action("Read", entry["name"], _read_summary(entry))
-    if all(entry["problem"] for entry in files):
+    if all(entry["problem"] and not entry.get("missing") for entry in files):
         return "None of those files could be read, so there was nothing to look at. Check the names with /files."
     engine.response_rendered_live = False
     return engine.query_local_llm(build_mentions_prompt(user_input, files), remember_as=user_input)
@@ -211,10 +235,12 @@ def offer_changes(engine, answer, ask=ask_yes_no):
             UI.render_note(f"Not changed: {proposal.path.name}: {proposal.problem}.")
             continue
         UI.render_edit(proposal)
-        if ask(f"Change {proposal.path.name}?"):
+        creating = proposal.kind == "create"
+        if ask(f"{'Create' if creating else 'Change'} {proposal.path.name}?"):
             _, note = edits.apply(engine, proposal)
         else:
-            note = f"Not changed: you said no, so {proposal.path.name} is as it was."
+            note = (f"Not created: you said no, so there is no {proposal.path.name}." if creating
+                    else f"Not changed: you said no, so {proposal.path.name} is as it was.")
         UI.render_note(note)
         # Tell the model what happened, so it doesn't assume the file changed (or didn't).
         if engine.chat_history:
@@ -310,7 +336,7 @@ def run_terminal():
         stopped = False
         try:
             with EscWatcher() as watcher:
-                if not command.startswith("/") and find_mentions(user_input):
+                if not command.startswith("/") and (find_mentions(user_input) or find_named_paths(user_input)):
                     response = _answer_with_mentions(engine, user_input)
                 else:
                     response = engine.process_chat(user_input)

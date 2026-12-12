@@ -37,6 +37,7 @@ KEYS = (
     ("Up / Down", "earlier messages"),
     ("Esc", "stop an answer, or clear what you typed"),
     ("@name", "read a file into your message, e.g. explain @notes.txt"),
+    ("C:\\path\\file", "a full path in a message is read too (a new file can be created, if you say yes)"),
 )
 
 
@@ -63,5 +64,5 @@ def help_text():
         lines.append(f"  [user]{key:<12}[/user] [dim]{description}[/dim]")
     lines.append("")
     lines.append("[dim]HyperFlux never runs commands: it suggests them for you to check and run yourself. It "
-                 "changes a file only when it shows you the change and you press y; /undo puts it back.[/dim]")
+                 "changes or creates a file only when it shows you the change and you press y; /undo puts it back.[/dim]")
     return "\n".join(lines)
