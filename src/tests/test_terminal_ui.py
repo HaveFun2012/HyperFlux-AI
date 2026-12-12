@@ -61,15 +61,17 @@ class SuggestionTests(unittest.TestCase):
 
     def test_at_completes_file_names_folders_first(self):
         found = suggestions(self.engine, "explain @")
-        self.assertEqual([label for label, _ in found], ["My Docs/", "src/", "notes.txt"])
+        self.assertEqual([label for label, _ in found], ["My Docs\\", "src\\", "notes.txt"])
         self.assertEqual(suggestions(self.engine, "explain @no")[0][1], "explain @notes.txt")
-        self.assertEqual(suggestions(self.engine, "read @My")[0][1], 'read @"My Docs/')  # spaces get a quote
+        self.assertEqual(suggestions(self.engine, "read @My")[0][1], 'read @"My Docs\\')  # spaces get a quote
         self.assertEqual(suggestions(self.engine, 'read @"My Docs/p')[0][1], 'read @"My Docs/plan.md')
+        # Windows paths keep their backslashes (Tab used to turn C:\\ into C:/).
+        self.assertEqual(suggestions(self.engine, 'read @"My Docs\\p')[0][1], 'read @"My Docs\\plan.md')
         self.assertEqual(suggestions(self.engine, "mail me@exa"), [])  # not a mention
 
     def test_paths_complete_after_read_files_and_folder(self):
         self.assertEqual(suggestions(self.engine, "/read no")[0][1], "/read notes.txt")
-        self.assertEqual(suggestions(self.engine, "/folder s")[0][1], "/folder src/")
+        self.assertEqual(suggestions(self.engine, "/folder s")[0][1], "/folder src\\")
         self.assertEqual(suggestions(self.engine, "/read nothing-here"), [])
 
     def test_help_is_grouped_and_lists_every_command(self):

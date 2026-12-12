@@ -8,7 +8,9 @@ and turns it into a diff, and the terminal asks the user before writing anything
   can be changed, and only if it hasn't changed on disk since it was read.
 - Every block must match exactly one place in that file; any block that doesn't means no change
   at all to that file. Big rewrites are refused.
-- Never creates, renames or deletes a file, and never runs anything.
+- Never renames or deletes a file, and never runs anything. A new file is made only where the
+  user named it and it didn't exist (HyperFlux Code in the desktop app), in a folder that already
+  exists, never over an existing file.
 - Keeps a copy of the file before each change, so /undo can put it back.
 """
 
@@ -47,10 +49,17 @@ class Proposal:
     removed: int = 0
     blocks: int = 0
     reasons: list = field(default_factory=list)  # what each change is for, in the model's words
+    kind: str = "edit"  # "edit" an existing file, or "create" a new one (desktop only, with approval)
 
 
 def fingerprint(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def file_key(path):
+    """How a file is known in opened_files: its real folder and its name."""
+    path = Path(path)
+    return str(path.parent.resolve() / path.name)
 
 
 def remember_read(engine, path, data=None):
@@ -69,9 +78,32 @@ def remember_read(engine, path, data=None):
         return
     if len(data) > Config.MAX_EDIT_FILE_BYTES:
         return
-    key = str(path.resolve())
+    key = file_key(path)
     files.pop(key, None)  # the newest read goes last
     files[key] = fingerprint(data)
+
+
+# The fingerprint of a file that was named but didn't exist yet: it may be created.
+ABSENT = "absent"
+
+
+def remember_missing(engine, path):
+    """Note a file the user named that doesn't exist yet, in a folder that does, so HyperFlux may
+    offer to create it. Returns why it can't be, or ""."""
+    files = getattr(engine, "opened_files", None)
+    path = Path(path)
+    if files is None:
+        return "files can't be created here"
+    if path.exists():
+        return "it already exists"
+    if not path.parent.is_dir():
+        return "its folder doesn't exist, and HyperFlux doesn't make folders"
+    if _protected(path):
+        return "it would be in a Windows, program or HyperFlux folder"
+    key = file_key(path)
+    files.pop(key, None)
+    files[key] = ABSENT
+    return ""
 
 
 def parse_edit_blocks(text):
@@ -151,21 +183,33 @@ def _decode(data: bytes):
 
 
 def _check_file(engine, key):
-    """(path, current bytes, problem) for a file that was read into the chat."""
+    """(path, current bytes or None for a file still to be created, problem) for a file that was
+    read (or named) into the chat."""
     path = Path(key)
+    expected = engine.opened_files.get(key)
     if _protected(path):
         return path, b"", "it is a Windows, program or HyperFlux file, which HyperFlux never changes"
+    if expected == ABSENT:
+        if path.exists():
+            return path, b"", "a file with that name appeared after it was named; ask again"
+        if not path.parent.is_dir():
+            return path, b"", "its folder no longer exists"
+        return path, None, ""
     try:
         data = path.read_bytes()
     except FileNotFoundError:
         return path, b"", "it no longer exists"
     except OSError as error:
         return path, b"", f"it can't be opened ({error.strerror or error})"
-    if fingerprint(data) != engine.opened_files.get(key):
+    if fingerprint(data) != expected:
         return path, data, "it changed on disk after it was read; read it again and ask once more"
     if _decode(data) is None:
         return path, data, "it isn't plain UTF-8 text, so HyperFlux won't rewrite it"
     return path, data, ""
+
+
+def _blank(lines):
+    return lines is None or not any(line.strip() for line in lines)
 
 
 def find_proposals(engine, answer):
@@ -178,11 +222,18 @@ def find_proposals(engine, answer):
         return [Proposal(Path("(no file)"), "no file has been read into this chat, so there is nothing to change")]
 
     checked = {key: _check_file(engine, key) for key in files}
-    texts = {key: _decode(data)[0].split("\n") for key, (_, data, problem) in checked.items() if not problem}
-    # Each block goes to the file where its lines are found; the newest file wins a tie.
+    # Lines of each file that can be changed; None for one still to be created.
+    texts = {key: (None if data is None else _decode(data)[0].split("\n"))
+             for key, (_, data, problem) in checked.items() if not problem}
+    # Each block goes to the file where its lines are found; the newest file wins a tie. A block
+    # with nothing to find writes a new or empty file.
     by_file, unmatched = {}, 0
     for find, replace, reason in blocks:
-        homes = [key for key in reversed(files) if key in texts and _find_once(texts[key], find)[1]]
+        if find:
+            homes = [key for key in reversed(files)
+                     if key in texts and texts[key] is not None and _find_once(texts[key], find)[1]]
+        else:
+            homes = [key for key in reversed(files) if key in texts and _blank(texts[key])]
         if not homes:
             blocked = [key for key in reversed(files) if checked[key][2]]
             if blocked:  # it may belong to a file that can't be changed: say why
@@ -206,59 +257,104 @@ def find_proposals(engine, answer):
 
 
 def _build(path, data, blocks):
+    reasons = [reason for _find, _replace, reason in blocks]
+    if data is None:  # a new file: its whole content, from blocks with nothing to find
+        lines = [line for _find, replace, _reason in blocks for line in replace]
+        if not lines:
+            return Proposal(path, "the new file would be empty")
+        if len(lines) > Config.MAX_NEW_FILE_LINES:
+            return Proposal(path, f"the new file would have {len(lines)} lines, more than the "
+                                  f"{Config.MAX_NEW_FILE_LINES} HyperFlux writes in one go; ask for a smaller start")
+        new_text = "\n".join(lines) + "\n"
+        diff = "\n".join("+" + line for line in lines)
+        return Proposal(path, "", None, new_text.encode("utf-8"), diff, len(lines), 0, len(blocks), reasons, "create")
     text, bom, newline = _decode(data)
     lines = text.split("\n")
-    for number, (find, replace, _reason) in enumerate(blocks, 1):
-        start, count = _find_once(lines, find)
-        if start is None:
-            why = "isn't in the file" if count == 0 else f"is in the file {count} times, so it's unclear which to change"
-            label = f"change {number}" if len(blocks) > 1 else "the change"
-            return Proposal(path, f"the code {label} replaces {why}; nothing was changed")
-        lines[start:start + len(find)] = replace
+    if _blank(lines):  # an empty file: blocks with nothing to find fill it
+        lines = [line for _find, replace, _reason in blocks for line in replace] + [""]
+    else:
+        for number, (find, replace, _reason) in enumerate(blocks, 1):
+            start, count = _find_once(lines, find)
+            if start is None:
+                why = ("is empty, which only works for a new or empty file" if not find
+                       else "isn't in the file" if count == 0
+                       else f"is in the file {count} times, so it's unclear which to change")
+                label = f"change {number}" if len(blocks) > 1 else "the change"
+                return Proposal(path, f"the code {label} replaces {why}; nothing was changed")
+            lines[start:start + len(find)] = replace
     new_text = "\n".join(lines)
     if new_text == text:
         return Proposal(path, "the change leaves the file as it is")
     diff = list(difflib.unified_diff(text.split("\n"), new_text.split("\n"), lineterm="", n=2))[2:]
     added = sum(1 for line in diff if line.startswith("+"))
     removed = sum(1 for line in diff if line.startswith("-"))
-    if added + removed > Config.MAX_EDIT_CHANGED_LINES:
-        return Proposal(path, f"it changes {added + removed} lines, more than the {Config.MAX_EDIT_CHANGED_LINES} "
+    limit = Config.MAX_NEW_FILE_LINES if _blank(text.split("\n")) else Config.MAX_EDIT_CHANGED_LINES
+    if added + removed > limit:
+        return Proposal(path, f"it changes {added + removed} lines, more than the {limit} "
                               "HyperFlux allows in one go; ask for a smaller change")
     new_bytes = bom + new_text.replace("\n", newline).encode("utf-8")
-    return Proposal(path, "", data, new_bytes, "\n".join(diff), added, removed, len(blocks),
-                    [reason for _find, _replace, reason in blocks])
+    return Proposal(path, "", data, new_bytes, "\n".join(diff), added, removed, len(blocks), reasons)
 
 
-def apply(engine, proposal):
-    """Write an approved change, after a copy of the file is kept for /undo. Returns a note."""
-    key = str(proposal.path.resolve())
+def apply(engine, proposal, undo_hint="/undo puts it back."):
+    """Write an approved change (a copy of the file is kept first), or create an approved new
+    file (only if it still doesn't exist). Returns (done, note); the history entry is the last
+    item of engine.edit_history when done."""
+    key = file_key(proposal.path)
+    name = proposal.path.name
+    if proposal.kind == "create":
+        try:
+            if not proposal.path.parent.is_dir():
+                return False, f"Not created: the folder for {name} no longer exists."
+            with proposal.path.open("xb") as target:  # never over a file that appeared meanwhile
+                target.write(proposal.new_bytes)
+        except FileExistsError:
+            return False, f"Not created: a file named {name} appeared while you were deciding."
+        except OSError as error:
+            return False, f"Not created: {name} couldn't be written ({error.strerror or error})."
+        engine.opened_files[key] = fingerprint(proposal.new_bytes)
+        engine.edit_history.append((proposal.path, None, fingerprint(proposal.new_bytes)))
+        return True, f"Created {name} ({proposal.added} lines). {undo_hint}"
     try:
         if proposal.path.read_bytes() != proposal.old_bytes:
-            return f"Not changed: {proposal.path.name} changed on disk while you were deciding."
+            return False, f"Not changed: {name} changed on disk while you were deciding."
         paths.EDIT_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-        backup = paths.EDIT_BACKUP_DIR / f"{datetime.now():%Y-%m-%d %H%M%S%f} {proposal.path.name}"
+        backup = paths.EDIT_BACKUP_DIR / f"{datetime.now():%Y-%m-%d %H%M%S%f} {name}"
         backup.write_bytes(proposal.old_bytes)
         proposal.path.write_bytes(proposal.new_bytes)
     except OSError as error:
-        return f"Not changed: {proposal.path.name} couldn't be written ({error.strerror or error})."
+        return False, f"Not changed: {name} couldn't be written ({error.strerror or error})."
     engine.opened_files[key] = fingerprint(proposal.new_bytes)
     engine.edit_history.append((proposal.path, backup, fingerprint(proposal.new_bytes)))
-    return f"Changed {proposal.path.name} (+{proposal.added} −{proposal.removed}). /undo puts it back."
+    return True, f"Changed {name} (+{proposal.added} −{proposal.removed}). {undo_hint}"
 
 
-def undo(engine):
-    """Put back the file the last approved change was made to, if nothing else changed it since."""
+def undo(engine, entry=None):
+    """Put back the file a change was made to (the last one, or `entry`), if nothing else changed
+    it since. A file HyperFlux created is removed again, only if it is exactly as it was written."""
     history = getattr(engine, "edit_history", [])
-    if not history:
-        return "There is no change to undo in this session."
-    path, backup, written = history[-1]
+    if entry is None:
+        if not history:
+            return "There is no change to undo in this session."
+        entry = history[-1]
+    path, backup, written = entry
     try:
         if fingerprint(path.read_bytes()) != written:
-            return f"Not undone: {path.name} has changed since HyperFlux changed it. Its old copy is in {backup}."
-        old = backup.read_bytes()
-        path.write_bytes(old)
+            where = f" Its old copy is in {backup}." if backup else ""
+            return f"Not undone: {path.name} has changed since HyperFlux {'changed' if backup else 'created'} it.{where}"
+        if backup is None:
+            path.unlink()
+            restored = ABSENT
+        else:
+            old = backup.read_bytes()
+            path.write_bytes(old)
+            restored = fingerprint(old)
+    except FileNotFoundError:
+        return f"Not undone: {path.name} is gone."
     except OSError as error:
-        return f"Not undone: {error.strerror or error}. The old copy is in {backup}."
-    history.pop()
-    engine.opened_files[str(path.resolve())] = fingerprint(old)
-    return f"Undone: {path.name} is back to how it was before the change."
+        return f"Not undone: {error.strerror or error}." + (f" The old copy is in {backup}." if backup else "")
+    if entry in history:
+        history.remove(entry)
+    engine.opened_files[file_key(path)] = restored
+    return (f"Undone: {path.name} is back to how it was before the change." if backup
+            else f"Undone: {path.name}, which HyperFlux created, was removed.")

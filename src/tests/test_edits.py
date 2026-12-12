@@ -84,7 +84,8 @@ class EditTests(_Files):
         self.file.write_bytes(original)
         self.read()
         [proposal] = edits.find_proposals(self.engine, FIX)
-        note = edits.apply(self.engine, proposal)
+        done, note = edits.apply(self.engine, proposal)
+        self.assertTrue(done)
         self.assertIn("Changed maths.py", note)
         expected = b"\xef\xbb\xbf" + CODE.replace("a - b", "a + b").replace("\n", "\r\n").encode()
         self.assertEqual(self.file.read_bytes(), expected)
@@ -127,7 +128,7 @@ class EditTests(_Files):
     def test_undo_refuses_when_the_file_changed_again(self):
         self.read()
         [proposal] = edits.find_proposals(self.engine, FIX)
-        edits.apply(self.engine, proposal)
+        self.assertTrue(edits.apply(self.engine, proposal)[0])
         self.file.write_text("something else\n")
         self.assertIn("Not undone", edits.undo(self.engine))
         self.assertEqual(self.file.read_text(), "something else\n")

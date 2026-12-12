@@ -63,6 +63,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
     performance_manager = None  # desktop app only: speed settings
     image_helper = None  # desktop app only: the second, picture-reading server
     update_manager = None  # installed desktop app only: offers and installs updates
+    file_manager = None  # desktop app only: files named in HyperFlux Code, changed only with the user's OK
 
     def _host_is_allowed(self):
         return bool(_ALLOWED_HOSTS.fullmatch(self.headers.get("Host", "")))
@@ -197,7 +198,8 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
                          "/local-models/switch", "/vision/install", "/update/install", "/update/skip",
                          "/update/prompted", "/image-helper/enable", "/image-helper/disable",
                          "/image-helper/wake", "/image-helper/used",
-                         "/image-helper/runner-cpu", "/image-helper/runner-igpu", "/image/read", "/video/frames", "/audio/read", "/performance"):
+                         "/image-helper/runner-cpu", "/image-helper/runner-igpu", "/image/read", "/video/frames", "/audio/read", "/performance",
+                         "/files/read", "/files/propose", "/files/apply", "/files/decline", "/files/undo"):
             self._discard_body()
             self._send_json(404, {"error": "Not found."})
             return
@@ -207,6 +209,9 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             return
         if route == "/local-models/switch":
             self._switch_model()
+            return
+        if route.startswith("/files/"):
+            self._files(route)
             return
         if route.startswith("/update/"):
             self._discard_body()
@@ -481,6 +486,40 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             return
         self._send_json(200, {**found, "prompt": research.build_answer_prompt(question, found["context"])})
 
+    def _files(self, route):
+        """HyperFlux Code's files: read the ones a message names, check proposed changes, and make
+        one only when the page reports the user's click on Change. Desktop app token only."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if not self._log_token_is_valid() or self.file_manager is None:
+            self._drain(length)
+            self._send_json(403, {"error": "Reading and changing files is only available in the HyperFlux desktop app."})
+            return
+        if not 1 <= length <= 256 * 1024:
+            self._drain(length)
+            self._send_json(413, {"error": "Request must be between 1 byte and 256 KB."})
+            return
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(data, dict):
+                raise TypeError
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
+            self._send_json(400, {"error": "Request body must be a JSON object."})
+            return
+        files = self.file_manager
+        if route == "/files/read":
+            recent = data.get("recent") if isinstance(data.get("recent"), list) else []
+            self._send_json(200, {"files": files.read(str(data.get("text", ""))[:8192], recent)})
+        elif route == "/files/propose":
+            paths = data.get("paths") if isinstance(data.get("paths"), list) else []
+            self._send_json(200, {"proposals": files.propose(str(data.get("answer", "")), paths)})
+        else:
+            action = {"/files/apply": files.apply, "/files/decline": files.decline, "/files/undo": files.undo}[route]
+            done, note = action(str(data.get("id", "")))
+            self._send_json(200, {"done": done, "note": note})
+
     def _switch_model(self):
         if not self._log_token_is_valid() or self.model_manager is None:
             self._discard_body()
@@ -509,7 +548,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
 
 def create_search_bridge(engine, host="127.0.0.1", port=5002, result_count=3, log_token=None,
                          model_manager=None, vision_manager=None, update_manager=None, image_helper=None,
-                         performance_manager=None):
+                         performance_manager=None, file_manager=None):
     handler = type(
         "HyperFluxSearchBridgeHandler",
         (_SearchBridgeHandler,),
@@ -522,6 +561,7 @@ def create_search_bridge(engine, host="127.0.0.1", port=5002, result_count=3, lo
             "image_helper": image_helper,
             "performance_manager": performance_manager,
             "update_manager": update_manager,
+            "file_manager": file_manager,
         },
     )
     server = ThreadingHTTPServer((host, port), handler)

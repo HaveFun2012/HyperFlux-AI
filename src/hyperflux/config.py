@@ -22,6 +22,7 @@ class Config:
     # Changes the terminal may offer to make (always with the user's OK): small ones, to text files.
     MAX_EDIT_FILE_BYTES = 1_000_000
     MAX_EDIT_CHANGED_LINES = 80
+    MAX_NEW_FILE_LINES = 300  # a new (or empty) file HyperFlux Code writes, with the user's OK
     DEFAULT_TEMPERATURE = 0.70
     MIN_TEMPERATURE = 0.0
     MAX_TEMPERATURE = 2.0

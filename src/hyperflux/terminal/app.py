@@ -96,7 +96,12 @@ def suggestions(engine, text):
         return []
     head = text[:match.start(2)] if match.re is _PATH_ARGUMENT else text[:match.end(1)] + "@"
     partial = match.group(3)
+    # Keep the slash the user typed: \ on Windows unless they used /.
+    sep = "/" if "/" in partial and "\\" not in partial else "\\"
     folder_part, _, name_part = partial.replace("\\", "/").rpartition("/")
+    folder_part = folder_part.replace("/", sep)
+    if re.fullmatch(r"[A-Za-z]:", folder_part):  # "C:" alone means the current folder on C:, not its root
+        folder_part += sep
     folder = _resolve(engine, folder_part) if folder_part else Path(engine.read_folder)
     try:
         entries = sorted((e for e in os.scandir(folder) if e.name.lower().startswith(name_part.lower())),
@@ -106,9 +111,9 @@ def suggestions(engine, text):
     found = []
     for entry in entries:
         is_folder = entry.is_dir()
-        path = (folder_part + "/" if folder_part else "") + entry.name + ("/" if is_folder else "")
+        path = (folder_part.rstrip(sep) + sep if folder_part else "") + entry.name + (sep if is_folder else "")
         quoted = '"' + path if " " in path else path
-        found.append((entry.name + ("/" if is_folder else ""), head + quoted))
+        found.append((entry.name + (sep if is_folder else ""), head + quoted))
     return found
 
 
@@ -207,7 +212,7 @@ def offer_changes(engine, answer, ask=ask_yes_no):
             continue
         UI.render_edit(proposal)
         if ask(f"Change {proposal.path.name}?"):
-            note = edits.apply(engine, proposal)
+            _, note = edits.apply(engine, proposal)
         else:
             note = f"Not changed: you said no, so {proposal.path.name} is as it was."
         UI.render_note(note)

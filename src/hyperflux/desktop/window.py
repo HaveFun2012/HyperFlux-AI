@@ -28,6 +28,7 @@ from hyperflux.desktop.model_switcher import LocalModels
 from hyperflux.desktop.process_tree import descendant_pids, terminate_pid
 from hyperflux.desktop.runtime_assets import save_config, vision_file_for
 from hyperflux.desktop.update_bar import UpdateBar
+from hyperflux.desktop.files import DesktopFiles
 from hyperflux.desktop.image_helper import ImageHelper
 from hyperflux.desktop.performance import Performance
 from hyperflux.desktop.vision import VisionInstaller
@@ -405,6 +406,7 @@ class HyperFluxWindow(QMainWindow):
                 vision_manager=self.vision,
                 image_helper=self.image_helper,
                 performance_manager=self.performance,
+                file_manager=DesktopFiles(),  # HyperFlux Code: named files, changed only on the user's click
                 # The page asks about updates (popup, then a sidebar card) through the bridge.
                 update_manager=self.update_bar if self._check_updates else None,
             )
