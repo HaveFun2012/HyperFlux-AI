@@ -67,20 +67,20 @@ class QueryTests(unittest.TestCase):
         self.assertEqual(research.with_year("Genshin pity system", 2026), "Genshin pity system")
         self.assertEqual(research.with_year("RTX 5090 price 2025", 2026), "RTX 5090 price 2025")
 
-    def test_plan_uses_the_model_only_when_unsure(self):
+    def test_plan_asks_the_model_only_for_queries_when_a_search_is_sure(self):
         calls = []
         def ask(system, user):
             calls.append((system, user))
             return "Genshin Impact pity system\nGenshin Capturing Radiance"
         self.assertEqual(research.plan("hello there friend", ask=ask)["search"], False)
-        self.assertEqual(calls, [])  # clear "no": no model call
-        result = research.plan("Who designed the Eiffel Tower?", ask=ask)
+        # "maybe" (a named thing, nothing current): answered from what the model knows, no model call
+        self.assertEqual(research.plan("Who designed the Eiffel Tower?", ask=ask)["search"], False)
+        self.assertEqual(calls, [])
+        result = research.plan("How does Genshin gacha system works?", ask=ask)
         self.assertEqual(result["queries"], ["Genshin Impact pity system", "Genshin Capturing Radiance"])
-        self.assertIn("If no search is needed, write only: NO", calls[-1][0])
-        self.assertIn("Question: What is the capital of France?\nNO", calls[-1][0])
-        research.plan("How does Genshin gacha system works?", ask=ask)
         self.assertNotIn("write only: NO", calls[-1][0])  # rules said yes: the model may not refuse
-        self.assertFalse(research.plan("Who designed the Eiffel Tower?", ask=lambda s, u: "NO")["search"])
+        # a "maybe" about something current still searches
+        self.assertTrue(research.plan("Who is the current CEO of Twitter?", ask=ask)["search"])
 
     def test_plan_retry_needs_new_queries_and_survives_a_busy_model(self):
         seen = {}

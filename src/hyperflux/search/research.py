@@ -111,7 +111,7 @@ def given_amounts(text):
 
 
 def search_need(question):
-    """'yes' (search), 'no' (don't) or 'maybe' (ask the model)."""
+    """'yes' (search), 'no' (don't) or 'maybe' (named or specific, but not clearly a lookup)."""
     text = str(question or "").strip()
     low = text.lower()
     if low.startswith(("search:", "web:", "/search ")):
@@ -162,18 +162,15 @@ _PLAN_INSTRUCTION = (
     "Games, apps and products change often, so their rules, numbers and prices need a search.\n"
     "If a search is needed, write 1 to 3 short search-engine queries of 2 to 6 keywords each, one per "
     "line, and nothing else. Use names and key terms, not the user's sentence. If the question has "
-    "several parts, write one query per part. {no_rule}\n\n"
+    "several parts, write one query per part.\n\n"
     "Examples:\n"
     "Question: How does Genshin gacha system works?\n"
     "Genshin Impact pity system\nGenshin Impact Capturing Radiance\n\n"
     "Question: Compare the pity in Genshin and Honkai Star Rail\n"
     "Genshin Impact pity system\nHonkai Star Rail pity system\n\n"
     "Question: How much is the iPhone 17 Pro in Malaysia?\n"
-    "iPhone 17 Pro price Malaysia\n\n"
-    "{no_example}"
+    "iPhone 17 Pro price Malaysia"
 )
-_NO_EXAMPLES = ("Question: What is the capital of France?\nNO\n\n"
-                "Question: Explain recursion in Python\nNO\n\n")
 _CURRENT_WORDS = re.compile(
     r"\b(?:latest|current|currently|new|newest|now|today|price|prices|cost|version|patch|update|"
     r"release|news|this year|schedule|banner|meta|tier list)\b",
@@ -237,17 +234,20 @@ def plan(question, force=False, previous=(), ask=ask_model):
 
     force: a search is wanted anyway (explicit /search, or the retry round).
     previous: queries that already failed; the model must write different ones.
+
+    The model answers from what it knows unless the rules are sure a search is needed: asking
+    the model "search or not?" first cost a whole extra generation (seconds to tens of seconds)
+    before every answer about a named thing, and it often said yes to questions it could answer.
+    A "maybe" searches only when it asks about something current (latest, price, version...).
+    Anything else can still be checked afterwards with Double-check, or searched with /search.
     """
     text = question_text(question)
     need = "yes" if force else search_need(question)
-    if need == "no":
+    if need == "maybe" and _CURRENT_WORDS.search(text):
+        need = "yes"
+    if need != "yes" and not previous:
         return {"search": False, "need": need, "queries": []}
-    must_search = need == "yes" or bool(previous)
-    instruction = _PLAN_INSTRUCTION.format(
-        today=datetime.now().astimezone().strftime("%A, %d %B %Y"),
-        no_rule="" if must_search else "If no search is needed, write only: NO",
-        no_example="" if must_search else _NO_EXAMPLES,
-    ).rstrip()
+    instruction = _PLAN_INSTRUCTION.format(today=datetime.now().astimezone().strftime("%A, %d %B %Y"))
     user = text
     if previous:
         user += ("\n\nThese queries did not find the answer: " + "; ".join(previous) +
@@ -256,7 +256,7 @@ def plan(question, force=False, previous=(), ask=ask_model):
         queries = parse_queries(ask(instruction, user))
     except (requests.RequestException, ValueError, KeyError, TypeError):
         queries = []  # the model is busy or unreachable: fall back to the rules
-    if not queries and must_search:
+    if not queries:
         queries = [optimize_search_query(text)]
     old = {q.casefold() for q in previous}
     queries = [with_year(q) for q in queries if q and q.casefold() not in old]

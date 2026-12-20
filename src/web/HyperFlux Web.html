@@ -811,13 +811,13 @@ body:not(.space-code) .model-opt[data-model="cipher"]{display:none}
 body.space-code .model-col:first-child .model-opt:not([data-model="cipher"]),
 body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .model-col:first-child .model-menu-note{display:none}
 /* HyperFlux Code's star (· ✢ ✶ ✻ ✽ from the terminal): grows and shrinks, bobbing in step with it.
-   A 1.6 s cycle: 8 frames of 125 ms (1 s), then it rests as "·" for 0.6 s before repeating. */
+   A 1.4 s cycle: 8 frames of 125 ms (1 s), then it rests as "·" for 0.4 s before repeating. */
 @keyframes hfCodeGlyph{
-  0%{content:"\00B7"}7.8125%{content:"\2722"}15.625%{content:"\2736"}23.4375%{content:"\273B"}
-  31.25%{content:"\273D"}39.0625%{content:"\273B"}46.875%{content:"\2736"}54.6875%{content:"\2722"}62.5%,100%{content:"\00B7"}}
+  0%{content:"\00B7"}8.9286%{content:"\2722"}17.8571%{content:"\2736"}26.7857%{content:"\273B"}
+  35.7143%{content:"\273D"}44.6429%{content:"\273B"}53.5714%{content:"\2736"}62.5%{content:"\2722"}71.4286%,100%{content:"\00B7"}}
 /* The bob jumps with the star's 8 frames: down, down, up, up, down, up, up, down, then stays
-   down through the 0.6 s rest. */
-@keyframes hfCodeBob{0%,7.8125%{transform:translateY(2px)}15.625%,23.4375%{transform:translateY(-3px)}31.25%{transform:translateY(2px)}39.0625%,46.875%{transform:translateY(-3px)}54.6875%,100%{transform:translateY(2px)}}
+   down through the 0.4 s rest. */
+@keyframes hfCodeBob{0%,8.9286%{transform:translateY(2px)}17.8571%,26.7857%{transform:translateY(-3px)}35.7143%{transform:translateY(2px)}44.6429%,53.5714%{transform:translateY(-3px)}62.5%,100%{transform:translateY(2px)}}
 /* The spinner line under a working Code answer, like the terminal's: the star sits in the
    timeline's dot column, changing shape and bobbing; the word shimmers; the clock counts. */
 .msg-a.code-turn .code-spinner{position:relative;display:flex;align-items:baseline;gap:8px;margin-top:10px;
@@ -825,7 +825,7 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
 .msg-a.code-turn .code-spinner-star{position:absolute;left:-25px;top:-.1em;width:16px;text-align:center;
   color:var(--ac3);font:700 16px/1.4 var(--font);font-variant-emoji:text}
 .msg-a.code-turn .code-spinner-star::before{content:"\00B7";display:inline-block;
-  animation:hfCodeGlyph 1.6s step-end infinite,hfCodeBob 1.6s step-end infinite}
+  animation:hfCodeGlyph 1.4s step-end infinite,hfCodeBob 1.4s step-end infinite}
 .msg-a.code-turn .code-spinner .ti-label{color:var(--t2);font-weight:600}
 .msg-a.code-turn .code-spinner-meta{font-family:var(--mono);font-size:.88em;color:var(--t3)}
 .msg-a.code-turn.has-spinner .generation-status{display:none}
@@ -1993,6 +1993,7 @@ var releaseNotes = [
       'A new look: Glass, a tidier frosted-glass interface (Settings > Appearance > Interface style), with two new themes, Frost and Rust.',
       'A new HyperFlux logo, in the app, the window and the installer.',
       'Faster, sharper web search: several search engines are asked at once and their results combined, so a search takes about a second instead of five, with better page ranking and newer pages first for current questions.',
+      'Faster answers in HyperFlux chat: it no longer asks the model whether to search before answering. It answers from what it knows, and searches only for current things (news, prices, versions, “latest”) or when you say search.',
       'Double-check, under any answer: it picks out the facts, searches each one on the web and marks it supported, different from the sources (with what they say) or not found, with links.',
       'Softer light themes: off-white backgrounds tinted with the theme colour instead of bright white.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
