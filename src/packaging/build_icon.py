@@ -4,7 +4,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DESKTOP_LOGO = ROOT / "web" / "logo_hyperflux" / "hyperfluxdesktop.png"
+DESKTOP_LOGO = ROOT / "web" / "logo_hyperflux" / "hyperflux3-icon.png"
 SOURCE = (
     DESKTOP_LOGO
     if DESKTOP_LOGO.is_file()

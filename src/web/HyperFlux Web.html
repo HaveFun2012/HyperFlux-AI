@@ -56,19 +56,31 @@ body.theme-amber {
   --ac:#f59e0b;--ac2:#b45309;--ac3:#fde68a;--acbg:rgba(245,158,11,.14);--acbr:rgba(252,211,77,.42);
   --grad:linear-gradient(135deg,#92400e,#d97706,#fbbf24);--particle-rgb:245,158,11;
 }
+body.theme-frost {
+  --bg:#060a13;--g1:rgba(16,24,40,.62);--g2:rgba(28,40,64,.7);--g3:rgba(20,30,50,.94);--g4:#2a3a5c;
+  --ac:#5aa9ff;--ac2:#2f6fe0;--ac3:#c4defe;--acbg:rgba(90,169,255,.14);--acbr:rgba(160,205,255,.4);
+  --grad:linear-gradient(135deg,#1d4ed8,#3b82f6,#7cc4ff);--particle-rgb:90,169,255;
+}
+body.theme-rust {
+  --bg:#110907;--g1:rgba(42,22,14,.66);--g2:rgba(66,34,20,.74);--g3:rgba(44,24,16,.95);--g4:#6b3a22;
+  --ac:#e2804f;--ac2:#a5461d;--ac3:#fcc9a9;--acbg:rgba(226,128,79,.14);--acbr:rgba(246,175,135,.42);
+  --grad:linear-gradient(135deg,#7c2d12,#c2410c,#f0a070);--particle-rgb:226,128,79;
+}
 body.theme-light,
+body.theme-frost-light,
+body.theme-rust-light,
 body.theme-obsidian-light,
 body.theme-cyberpunk-light,
 body.theme-emerald-light,
 body.theme-violet-light,
 body.theme-amber-light {
-  --bg:#fcfcff;--g1:rgba(255,255,255,.76);--g2:rgba(242,245,250,.84);--g3:rgba(255,255,255,.97);--g4:#d8dee9;
+  --bg:#e8ebf0;--g1:rgba(246,247,250,.7);--g2:rgba(236,239,244,.82);--g3:rgba(244,246,249,.97);--g4:#cdd3dd;
   --gs:rgba(15,23,42,.035);--gb:rgba(15,23,42,.08);--gb2:rgba(15,23,42,.15);
   --t1:#080b12;--t2:#303746;--t3:#626d7d;
   --sdw:0 8px 32px rgba(15,23,42,.12);
   --soft:rgba(15,23,42,.03);--code-bg:rgba(15,23,42,.045);--code-inline-bg:rgba(15,23,42,.06);
   --card-shadow:0 8px 24px rgba(15,23,42,.08);--logs-bg:rgba(15,23,42,.04);
-  --inp-bg:rgba(255,255,255,.72);--inp-bg-focus:rgba(255,255,255,.9);--inp-border:rgba(15,23,42,.14);
+  --inp-bg:rgba(246,247,250,.7);--inp-bg-focus:rgba(250,251,253,.88);--inp-border:rgba(15,23,42,.14);
 }
 body.theme-light {
   --ac:#0284c7;--ac2:#075985;--ac3:#0369a1;--acbg:rgba(2,132,199,.1);--acbr:rgba(2,132,199,.32);
@@ -94,11 +106,21 @@ body.theme-amber-light {
   --ac:#b45309;--ac2:#92400e;--ac3:#92400e;--acbg:rgba(180,83,9,.1);--acbr:rgba(180,83,9,.32);
   --grad:linear-gradient(135deg,#92400e,#d97706,#f59e0b);--particle-rgb:180,83,9;
 }
-body.theme-obsidian-light{--bg:#f7f8fa;--g1:rgba(255,255,255,.8);--g2:rgba(237,240,245,.88);--g3:rgba(255,255,255,.98);--g4:#d4d9e1}
-body.theme-cyberpunk-light{--bg:#fff8fc;--g1:rgba(255,255,255,.8);--g2:rgba(253,237,247,.86);--g3:rgba(255,255,255,.98);--g4:#f1d4e4}
-body.theme-emerald-light{--bg:#f4fbf7;--g1:rgba(255,255,255,.8);--g2:rgba(231,245,237,.87);--g3:rgba(255,255,255,.98);--g4:#cfe5d7}
-body.theme-violet-light{--bg:#faf7ff;--g1:rgba(255,255,255,.8);--g2:rgba(242,236,252,.87);--g3:rgba(255,255,255,.98);--g4:#dfd3f1}
-body.theme-amber-light{--bg:#fffaf1;--g1:rgba(255,255,255,.8);--g2:rgba(250,240,222,.87);--g3:rgba(255,255,255,.98);--g4:#ead7b5}
+body.theme-frost-light {
+  --ac:#1f6feb;--ac2:#1d4ed8;--ac3:#1d4ed8;--acbg:rgba(31,111,235,.1);--acbr:rgba(31,111,235,.32);
+  --grad:linear-gradient(135deg,#1d4ed8,#3b82f6,#60a5fa);--particle-rgb:31,111,235;
+}
+body.theme-rust-light {
+  --ac:#b4471b;--ac2:#8f3714;--ac3:#8f3714;--acbg:rgba(180,71,27,.1);--acbr:rgba(180,71,27,.32);
+  --grad:linear-gradient(135deg,#8f3714,#c2410c,#ea8a5a);--particle-rgb:180,71,27;
+}
+body.theme-frost-light{--bg:#e4e9f2;--g1:rgba(243,246,251,.74);--g2:rgba(229,235,246,.84);--g3:rgba(242,245,250,.97);--g4:#c8d3e6}
+body.theme-rust-light{--bg:#efe6e0;--g1:rgba(249,244,240,.74);--g2:rgba(242,231,223,.85);--g3:rgba(248,243,239,.97);--g4:#e0cbbd}
+body.theme-obsidian-light{--bg:#e7e8eb;--g1:rgba(246,246,248,.76);--g2:rgba(234,235,239,.86);--g3:rgba(244,245,247,.97);--g4:#cbcfd6}
+body.theme-cyberpunk-light{--bg:#f1e6ed;--g1:rgba(250,244,248,.76);--g2:rgba(244,232,240,.85);--g3:rgba(249,243,247,.97);--g4:#e3cad9}
+body.theme-emerald-light{--bg:#e3ece7;--g1:rgba(243,248,245,.76);--g2:rgba(228,238,232,.85);--g3:rgba(242,247,244,.97);--g4:#c6d9cd}
+body.theme-violet-light{--bg:#e9e5f1;--g1:rgba(247,244,251,.76);--g2:rgba(237,232,246,.85);--g3:rgba(246,243,250,.97);--g4:#d4c9e6}
+body.theme-amber-light{--bg:#efe8dc;--g1:rgba(249,245,238,.76);--g2:rgba(243,235,220,.85);--g3:rgba(248,244,236,.97);--g4:#dfcfb1}
 
 html,body{height:100%;overflow:hidden}
 body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--t1);background:var(--bg);-webkit-font-smoothing:antialiased;transition:background .4s,color .4s;}
@@ -308,6 +330,9 @@ body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--t1);back
 .theme-light-mode .a-ava{background:#f8fafc;border-color:rgba(15,23,42,.18);box-shadow:0 5px 16px rgba(15,23,42,.15),inset 0 1px rgba(255,255,255,.9)}
 .a-ava{overflow:hidden;padding:1px}
 .a-ava img{display:block;width:100%;height:100%;object-fit:cover;border-radius:11px}
+/* The HyperFlux mark (an open six-point star) sits on its own, without the old tile. */
+.logo-gem,.a-ava,.theme-light-mode .a-ava{background:none;border-color:transparent;box-shadow:none}
+.logo-img,.a-ava img{object-fit:contain;border-radius:0}
 .a-body{flex:1;min-width:0}
 .a-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .a-name{font-size:13px;font-weight:700;color:var(--t1)}
@@ -639,7 +664,8 @@ body.sb-collapsed .sb{margin-left:calc(-1 * var(--sbw) - 12px);opacity:0;pointer
 ::-webkit-scrollbar-thumb:hover{background:var(--ac);background-clip:content-box}
 ::-webkit-scrollbar-corner{background:transparent}
 /* Interface style: Modern (flat, calm) and Legacy (glass and particles) */
-.style-switch{grid-template-columns:1fr 1fr}
+.style-switch{grid-template-columns:1fr 1fr 1fr}
+.style-hint{display:block;margin:8px 0 4px}
 .style-opt{display:flex;flex-direction:column;gap:2px;padding:10px 8px;line-height:1.3}
 .style-opt small{font:500 10.5px var(--font);color:var(--t3)}
 .style-opt[aria-pressed="true"] small{color:var(--ac3)}
@@ -663,6 +689,85 @@ body.style-modern .home-h{background:none;-webkit-text-fill-color:var(--t1);colo
 body.style-modern .u-bub{background:var(--g2);border-color:var(--gb2)}
 body.style-modern .send-btn,body.style-modern .go-btn{background:var(--ac);color:#fff}
 .theme-light-mode.style-modern .send-btn,.theme-light-mode.style-modern .go-btn{color:#fff}
+/* Interface style: Glass. A tidy layout of frosted panels over a soft glow of the theme's colours:
+   one sidebar and one chat panel, no box around the top bar, one Settings button, quieter answers
+   and controls, the same font in every field. Builds on Modern (body has both classes). */
+body.style-glass{--r3:14px;--r6:24px;--r7:26px;--glass:rgba(255,255,255,.05);--glass-2:rgba(255,255,255,.085);
+  --glass-3:rgba(255,255,255,.12);--glass-line:rgba(255,255,255,.085);--glass-blur:blur(30px) saturate(165%);
+  --glass-shadow:0 24px 60px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.06);
+  background:radial-gradient(1200px 760px at 8% -12%,color-mix(in srgb,var(--ac) 24%,transparent),transparent 62%),
+    radial-gradient(1000px 680px at 104% 112%,color-mix(in srgb,var(--ac2) 30%,transparent),transparent 60%),
+    radial-gradient(700px 500px at 60% 40%,color-mix(in srgb,var(--ac) 7%,transparent),transparent 70%),var(--bg)}
+body.style-glass.theme-light-mode{--glass:rgba(250,251,253,.42);--glass-2:rgba(248,249,252,.56);--glass-3:rgba(246,248,251,.72);
+  --glass-line:rgba(15,23,42,.08);--glass-shadow:0 18px 44px rgba(15,23,42,.1),inset 0 1px 0 rgba(255,255,255,.45)}
+body.style-glass .shell{padding:14px;gap:14px}
+body.style-glass .panel{background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);border-radius:var(--r7)}
+/* Top bar: part of the page, not a third box. */
+body.style-glass .topbar.panel{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;height:44px;padding:0 6px}
+body.style-glass .topbar .settings-btn{display:none}
+body.style-glass .server-log-btn .btn-label{display:none}
+body.style-glass .icon-btn,body.style-glass .server-log-btn{border-radius:12px;border:1px solid transparent;background:var(--glass)}
+body.style-glass .icon-btn:hover,body.style-glass .server-log-btn:hover{background:var(--glass-2);border-color:var(--glass-line)}
+body.style-glass .spill{flex:0 1 auto;padding:6px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-line)}
+body.style-glass .stxt{font-size:12px;color:var(--t2)}
+body.style-glass .main-col{gap:10px}
+/* Sidebar */
+body.style-glass .sb-head{gap:12px}
+body.style-glass .logo-gem{border-radius:14px}
+body.style-glass .space-switch{background:var(--glass);border:1px solid var(--glass-line);border-radius:999px;padding:4px}
+body.style-glass .space-switch button{border-radius:999px}
+body.style-glass .space-switch button.active,body.style-glass .space-switch button[aria-selected="true"]{background:var(--glass-3);box-shadow:none;color:var(--t1)}
+body.style-glass .btn-new{border-radius:999px;background:var(--ac);border-color:transparent;color:#fff;justify-content:center;padding:11px 14px}
+body.style-glass .btn-new:hover{background:var(--ac);filter:brightness(1.08);border-color:transparent}
+body.style-glass .hist-search{border-radius:999px;background:var(--glass);border:1px solid var(--glass-line)}
+body.style-glass .h-item{border:0;border-radius:12px;color:var(--t2)}
+body.style-glass .h-item:hover{background:var(--glass-2);border:0}
+body.style-glass .h-item.active,body.style-glass .h-item[aria-current="true"]{background:var(--glass-3);color:var(--t1);border:0;box-shadow:none}
+body.style-glass .sb-foot{border-top:0;padding-top:6px}
+body.style-glass .sf-btn{border:0;background:none;border-radius:12px}
+body.style-glass .sf-btn:hover{background:var(--glass-2)}
+/* Chat */
+body.style-glass .u-bub{background:var(--glass-3);color:var(--t1);border:0;border-radius:22px 22px 6px 22px;box-shadow:none}
+body.style-glass .a-content code{border:0;background:var(--glass-2);border-radius:7px}
+body.style-glass .a-content .code-block{border-radius:16px;border-color:var(--glass-line)}
+body.style-glass .a-content .code-head{border-bottom-color:var(--glass-line)}
+body.style-glass .a-content pre code{background:none;border-radius:0;padding:0}
+body.style-glass .reasoning-details{display:inline-block;max-width:100%;border:0;border-radius:999px;background:var(--glass);padding:6px 14px}
+body.style-glass .reasoning-details[open]{display:block;border-radius:16px;padding:10px 14px}
+body.style-glass .act-btn{border-radius:999px;border-color:transparent;background:var(--glass)}
+body.style-glass .act-btn:hover{background:var(--glass-2)}
+body.style-glass .a-badge,body.style-glass .model-badge{border-radius:999px}
+/* Message box: one rounded glass bar; the shortcut hints go (the help menu has them), the
+   reminder stays, smaller. */
+body.style-glass .inp-box,body.style-glass .home-inp{background:var(--glass-2);border:1px solid var(--glass-line);border-radius:26px;
+  box-shadow:0 12px 34px rgba(0,0,0,.22)}
+body.style-glass.theme-light-mode .inp-box,body.style-glass.theme-light-mode .home-inp{box-shadow:0 10px 26px rgba(15,23,42,.08)}
+body.style-glass .inp-box:focus-within,body.style-glass .home-inp:focus-within{border-color:var(--acbr);box-shadow:0 0 0 3px var(--acbg),0 12px 34px rgba(0,0,0,.22)}
+body.style-glass .attach-btn,body.style-glass .model-btn,body.style-glass .think-btn{border-radius:999px;border-color:transparent;background:var(--glass)}
+body.style-glass .attach-btn:hover,body.style-glass .model-btn:hover,body.style-glass .think-btn:hover{background:var(--glass-2)}
+body.style-glass .send-btn,body.style-glass .go-btn{border-radius:999px}
+body.style-glass .inp-hint .keys{display:none}
+body.style-glass .inp-hint{justify-content:center;font-size:11px;opacity:.75}
+/* Home */
+body.style-glass .release-card,body.style-glass .demo-card{background:var(--glass);border:1px solid var(--glass-line);border-radius:22px;box-shadow:none}
+body.style-glass .quick-start{border-radius:999px;background:var(--glass);border:1px solid var(--glass-line)}
+body.style-glass .quick-start:hover{background:var(--glass-2)}
+body.style-glass .home-cards{align-items:start}
+body.style-glass .home-cards .release-list{max-height:248px;overflow-y:auto;padding-right:6px}
+/* Menus and Settings */
+body.style-glass .model-menu,body.style-glass .slash-menu{background:color-mix(in srgb,var(--bg) 72%,transparent);
+  backdrop-filter:blur(36px) saturate(170%);-webkit-backdrop-filter:blur(36px) saturate(170%);border:1px solid var(--glass-line);border-radius:18px}
+body.style-glass .ovl{background:rgba(0,0,0,.42);backdrop-filter:blur(8px)}
+body.style-glass .modal{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(40px) saturate(170%);
+  -webkit-backdrop-filter:blur(40px) saturate(170%);border:1px solid var(--glass-line);border-radius:26px}
+body.style-glass .settings-tab{border-radius:12px;border-color:transparent}
+body.style-glass .setting-row input,body.style-glass .setting-row select,body.style-glass .setting-row textarea{
+  font-family:var(--font);border-radius:12px;background:var(--glass);border-color:var(--glass-line)}
+body.style-glass .mode-switch{border-radius:14px}
+body.style-glass .theme-opt{border-radius:16px;background:var(--glass);border-color:var(--glass-line)}
+body.style-glass .theme-opt:hover,body.style-glass .theme-opt.selected{transform:none}
+@media (prefers-reduced-transparency:reduce){body.style-glass .panel,body.style-glass .modal,body.style-glass .model-menu{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--g3)}}
 /* Cipher (code) answers: a timeline like coding CLIs. Your message sits in a plain box; the answer
    is steps on a line (Read with an IN / OUT box, Thinking, the answer), each with a dot. */
 .msg-u:has(+ .msg-a.code-turn) .u-wrap{max-width:100%;width:100%}
@@ -768,6 +873,26 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
 .code-step .code-out{margin-top:8px;border:1px solid var(--gb2);border-radius:10px;padding:8px 12px;max-height:300px;overflow:auto;
   white-space:pre-wrap;font:12.5px/1.55 var(--mono);color:var(--t2);background:rgba(0,0,0,.18)}
 .code-step .code-out.empty{color:var(--t3);font-style:italic}
+/* Double-check: each fact of an answer, searched and marked (on a click only). */
+.msg-a.code-turn .act-check{display:none}
+.check-panel{margin:10px 0 2px;padding:10px 14px;border:1px solid var(--gb2);border-radius:14px;background:var(--soft);font-size:.9em}
+.check-head{display:flex;align-items:baseline;gap:10px;color:var(--t3)}
+.check-head b{color:var(--t1);font-weight:650}
+.check-panel.working .check-head span{animation:hfCheckPulse 1.4s ease-in-out infinite}
+@keyframes hfCheckPulse{50%{opacity:.45}}
+.dc-row{display:flex;gap:10px;margin-top:9px;line-height:1.5}
+.check-mark{flex:0 0 20px;height:20px;border-radius:999px;display:grid;place-items:center;font:700 11px var(--font);margin-top:1px}
+.dc-row.supported .check-mark{background:rgba(52,211,153,.16);color:#34d399}
+.dc-row.different .check-mark{background:rgba(251,191,36,.16);color:#fbbf24}
+.dc-row.unclear .check-mark{background:var(--gs);color:var(--t3)}
+.check-claim{color:var(--t1)}
+.check-note{color:var(--t2)}
+.dc-row.different .check-note{color:#fbbf24}
+.check-source{display:inline-block;margin:2px 10px 0 0;color:var(--ac3);font-size:.92em;text-decoration:none}
+.check-source:hover{text-decoration:underline}
+.theme-light-mode .dc-row.supported .check-mark{color:#047857}
+.theme-light-mode .dc-row.different .check-mark,.theme-light-mode .dc-row.different .check-note{color:#b45309}
+body.style-glass .check-panel{border-color:var(--glass-line);background:var(--glass);border-radius:16px}
 </style>
 </head>
 <body class="theme-default">
@@ -778,7 +903,7 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
     <div class="sb-head">
       <div class="logo">
         <div class="logo-gem">
-          <img class="logo-img hyperflux-logo-img" src="logo_hyperflux/hyperfluxdesktop.png" alt="HyperFlux logo">
+          <img class="logo-img hyperflux-logo-img" src="logo_hyperflux/hyperflux3-on-dark.png" alt="HyperFlux logo">
         </div>
         <div class="logo-copy">
           <div class="logo-name" id="logoName">HyperFlux</div>
@@ -1004,9 +1129,11 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
         <h4>Interface style</h4>
         <p class="panel-sub">Everything here changes right away.</p>
         <div class="mode-switch style-switch" role="group" aria-label="Interface style">
-          <button class="mode-opt style-opt" type="button" data-style="modern" aria-pressed="false" onclick="HF.setUiStyle('modern')">Modern<small>Clean and flat \u00b7 recommended</small></button>
+          <button class="mode-opt style-opt" type="button" data-style="glass" aria-pressed="false" onclick="HF.setUiStyle('glass')">Glass<small>Tidy frosted glass &middot; new</small></button>
+          <button class="mode-opt style-opt" type="button" data-style="modern" aria-pressed="false" onclick="HF.setUiStyle('modern')">Modern<small>Clean and flat</small></button>
           <button class="mode-opt style-opt" type="button" data-style="legacy" aria-pressed="false" onclick="HF.setUiStyle('legacy')">Legacy<small>Glass and particles</small></button>
         </div>
+        <p class="setting-hint style-hint">The interface style changes the layout and surfaces; the theme below changes the colours. Glass looks best with Frost or Rust.</p>
         <h4>Theme</h4>
         <div class="theme-section-label">Mode</div>
         <div class="mode-switch" role="group" aria-label="Mode">
@@ -1022,6 +1149,8 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
           <button class="theme-opt" type="button" data-family="emerald" aria-pressed="false" onclick="HF.setThemeFamily('emerald')"><span class="theme-swatch" style="background:linear-gradient(135deg,#047857,#10b981)" aria-hidden="true"></span><span class="theme-name">Emerald</span><span class="theme-desc">Calm green</span></button>
           <button class="theme-opt" type="button" data-family="violet" aria-pressed="false" onclick="HF.setThemeFamily('violet')"><span class="theme-swatch" style="background:linear-gradient(135deg,#6d28d9,#a78bfa)" aria-hidden="true"></span><span class="theme-name">Violet</span><span class="theme-desc">Soft lavender</span></button>
           <button class="theme-opt" type="button" data-family="amber" aria-pressed="false" onclick="HF.setThemeFamily('amber')"><span class="theme-swatch" style="background:linear-gradient(135deg,#b45309,#f59e0b)" aria-hidden="true"></span><span class="theme-name">Amber</span><span class="theme-desc">Warm gold</span></button>
+          <button class="theme-opt" type="button" data-family="frost" aria-pressed="false" onclick="HF.setThemeFamily('frost')"><span class="theme-swatch" style="background:linear-gradient(135deg,#1d4ed8,#7cc4ff)" aria-hidden="true"></span><span class="theme-name">Frost</span><span class="theme-desc">Cool modern glass</span></button>
+          <button class="theme-opt" type="button" data-family="rust" aria-pressed="false" onclick="HF.setThemeFamily('rust')"><span class="theme-swatch" style="background:linear-gradient(135deg,#7c2d12,#f0a070)" aria-hidden="true"></span><span class="theme-name">Rust</span><span class="theme-desc">Warm copper glass</span></button>
         </div>
         <p class="theme-note" id="themeAccentNote" hidden>A custom accent colour is on, so it replaces each theme's colour.
           <button class="theme-note-btn" type="button" onclick="HF.clearAccent()">Use theme colours</button></p>
@@ -1580,11 +1709,116 @@ function buildMessageActions(kind) {
   if (kind === 'ai') {
     add('act-copy', 'Copy', 'Copy this answer');
     add('act-retry', 'Retry', 'Generate this answer again');
+    add('act-check', 'Double-check', 'Search the web for the facts in this answer and mark each one');
     if ('speechSynthesis' in window) add('act-speak', 'Read aloud', 'Read this answer aloud');
   } else {
     add('act-edit', 'Edit', 'Edit and resend this message');
   }
   return bar;
+}
+
+// ---- Double-check: the answer comes from the model; on a click, its facts are searched ----
+// Like a search engine's double-check button: each checkable fact is searched on its own and
+// marked as supported, different from the sources, or not found. Saved with the chat.
+var CHECK_MARKS = {supported: ['\u2713', 'Supported'], different: ['!', 'Sources differ'], unclear: ['?', 'Not found']};
+
+function messageForNode(aiNode) {
+  var sess = sessions.find(function(item) { return item.id === currentSessionId; });
+  var content = aiNode && aiNode.querySelector('.a-content');
+  var raw = content ? (content.dataset.raw || '') : '';
+  if (!sess || !raw) return null;
+  for (var i = sess.messages.length - 1; i >= 0; i--) {
+    if (sess.messages[i].role === 'ai' && sess.messages[i].content === raw) return sess.messages[i];
+  }
+  return null;
+}
+
+function buildCheckPanel(check) {
+  var panel = mk('div', 'check-panel');
+  var head = mk('div', 'check-head');
+  var title = mk('b');
+  title.textContent = 'Double-check';
+  var summary = mk('span');
+  head.append(title, summary);
+  panel.appendChild(head);
+  if (check.status === 'working') {
+    summary.textContent = 'Finding the facts and searching each one\u2026';
+    panel.classList.add('working');
+    return panel;
+  }
+  if (check.error) {
+    summary.textContent = check.error;
+    return panel;
+  }
+  var claims = check.claims || [];
+  if (!claims.length) {
+    summary.textContent = 'No facts to check in this answer (opinions, advice and code aren\u2019t checked).';
+    return panel;
+  }
+  var counts = {supported: 0, different: 0, unclear: 0};
+  claims.forEach(function(claim) {
+    counts[claim.verdict] = (counts[claim.verdict] || 0) + 1;
+    var row = mk('div', 'dc-row ' + claim.verdict);
+    var mark = mk('span', 'check-mark');
+    mark.textContent = (CHECK_MARKS[claim.verdict] || CHECK_MARKS.unclear)[0];
+    mark.title = (CHECK_MARKS[claim.verdict] || CHECK_MARKS.unclear)[1];
+    var text = mk('div', 'check-text');
+    var said = mk('div', 'check-claim');
+    said.textContent = claim.claim;
+    text.appendChild(said);
+    if (claim.verdict !== 'supported' && claim.note) {
+      var note = mk('div', 'check-note');
+      note.textContent = (claim.verdict === 'different' ? 'Sources say: ' : '') + claim.note;
+      text.appendChild(note);
+    }
+    (claim.sources || []).forEach(function(source) {
+      if (!/^https?:\/\//i.test(source.url || '')) return;
+      var link = mk('a', 'check-source');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = source.title || source.url;
+      text.appendChild(link);
+    });
+    row.append(mark, text);
+    panel.appendChild(row);
+  });
+  summary.textContent = [counts.supported + ' supported', counts.different ? counts.different + ' differ' : '',
+    counts.unclear ? counts.unclear + ' not found' : ''].filter(Boolean).join(' \u00b7 ');
+  return panel;
+}
+
+function placeCheckPanel(aiNode, check) {
+  var old = aiNode.querySelector('.check-panel');
+  var panel = buildCheckPanel(check);
+  if (old) { old.replaceWith(panel); return; }
+  var actions = aiNode.querySelector('.msg-actions');
+  var card = aiNode.querySelector('.a-card');
+  if (actions) actions.before(panel); else if (card) card.after(panel);
+}
+
+async function doubleCheck(aiNode, button) {
+  if (!aiNode || button.disabled) return;
+  var content = aiNode.querySelector('.a-content');
+  var answer = content ? (content.dataset.raw || content.textContent) : '';
+  var asked = aiNode.previousElementSibling && aiNode.previousElementSibling.querySelector('.u-bub');
+  var question = asked ? asked.textContent.trim() : '';
+  if (!answer.trim() || !question) return;
+  if (isGenerating) return;
+  button.disabled = true;
+  placeCheckPanel(aiNode, {status: 'working'});
+  var check;
+  try {
+    var result = await postBridge('/research/check', {question: question.slice(0, 3900), answer: answer.slice(0, 60000)}, null, 300000);
+    check = result.ok ? {claims: result.data.claims || [], error: result.data.error || ''}
+      : {error: result.data.error || 'The check couldn\u2019t run (is the search bridge on?).'};
+  } catch (error) {
+    check = {error: 'The check couldn\u2019t run: ' + (error.message || error) + '.'};
+  }
+  button.disabled = false;
+  placeCheckPanel(aiNode, check);
+  var message = messageForNode(aiNode);
+  if (message && !check.error) { message.check = check; saveSessions(); }
 }
 
 function finalizeAiNode(aiNode, rawText) {
@@ -1596,7 +1830,7 @@ function finalizeAiNode(aiNode, rawText) {
 }
 
 document.addEventListener('click', function(event) {
-  var target = event.target.closest('.code-copy, .act-copy, .act-retry, .act-edit, .act-speak');
+  var target = event.target.closest('.code-copy, .act-copy, .act-retry, .act-edit, .act-speak, .act-check');
   if (!target) return;
   if (target.classList.contains('code-copy')) {
     var code = target.closest('.code-block').querySelector('code');
@@ -1609,6 +1843,8 @@ document.addEventListener('click', function(event) {
     toggleSpeech(spoken ? (spoken.dataset.raw || spoken.textContent) : '', target);
   } else if (target.classList.contains('act-retry')) {
     HF.retry();
+  } else if (target.classList.contains('act-check')) {
+    doubleCheck(target.closest('.msg-a'), target);
   } else if (target.classList.contains('act-edit')) {
     HF.editLast();
   }
@@ -1729,11 +1965,14 @@ var themeNames = [
   'theme-cyberpunk', 'theme-cyberpunk-light',
   'theme-emerald', 'theme-emerald-light',
   'theme-violet', 'theme-violet-light',
-  'theme-amber', 'theme-amber-light'
+  'theme-amber', 'theme-amber-light',
+  'theme-frost', 'theme-frost-light',
+  'theme-rust', 'theme-rust-light'
 ];
 var lightThemeNames = [
   'theme-light', 'theme-obsidian-light', 'theme-cyberpunk-light',
-  'theme-emerald-light', 'theme-violet-light', 'theme-amber-light'
+  'theme-emerald-light', 'theme-violet-light', 'theme-amber-light',
+  'theme-frost-light', 'theme-rust-light'
 ];
 var personalization = loadPersonalization();
 var currentReleaseIndex = 0;
@@ -1751,6 +1990,11 @@ var releaseNotes = [
       'HyperFlux Code reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
       'Run a .py or .js file from a Code chat with the Run button (/run in the terminal): output in the chat, stopped after 15 s, and Ask Cipher 1 to fix if it fails.',
       'After you approve a change to a .py or .js file, HyperFlux Code tests it once and shows the real output. Code written as a plain code block (the whole file, or Python functions) can be applied too, and HyperFlux says when there is nothing to change.',
+      'A new look: Glass, a tidier frosted-glass interface (Settings > Appearance > Interface style), with two new themes, Frost and Rust.',
+      'A new HyperFlux logo, in the app, the window and the installer.',
+      'Faster, sharper web search: several search engines are asked at once and their results combined, so a search takes about a second instead of five, with better page ranking and newer pages first for current questions.',
+      'Double-check, under any answer: it picks out the facts, searches each one on the web and marks it supported, different from the sources (with what they say) or not found, with links.',
+      'Softer light themes: off-white backgrounds tinted with the theme colour instead of bright white.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
       'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
       'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
@@ -1895,7 +2139,7 @@ var featureDemos = [
   },
   {
     title: 'Make it yours',
-    description: 'Six colour themes, each in Dark, Light or Match system.',
+    description: 'Three interface styles (Glass, Modern, Legacy) and eight colour themes, each in Dark, Light or Match system.',
     actionLabel: 'Explore themes',
     action: 'themes'
   },
@@ -1981,7 +2225,7 @@ function changeReleaseNotes(direction) {
 
 function loadPersonalization() {
   var defaults = {displayName: '', accentColor: '', textSize: 'medium', persona: 'default', customInstructions: '',
-                  voice: '', voiceRate: 1, uiStyle: 'modern'};
+                  voice: '', voiceRate: 1, uiStyle: 'glass', styleVersion: 2};
   try {
     var saved = JSON.parse(localStorage.getItem('hfx_personalization') || '{}');
     var accentColor = typeof saved.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.accentColor)
@@ -1998,7 +2242,10 @@ function loadPersonalization() {
       customInstructions: typeof saved.customInstructions === 'string' ? saved.customInstructions.slice(0, MAX_CUSTOM_INSTRUCTIONS) : '',
       voice: typeof saved.voice === 'string' ? saved.voice : '',
       voiceRate: Number.isFinite(Number(saved.voiceRate)) ? Math.min(1.4, Math.max(0.6, Number(saved.voiceRate))) : 1,
-      uiStyle: saved.uiStyle === 'legacy' ? 'legacy' : defaults.uiStyle
+      // 1.3.0 introduced Glass: everyone starts on it once, and can switch back in Appearance.
+      uiStyle: (saved.styleVersion || 0) < 2 ? 'glass'
+        : (['glass', 'modern', 'legacy'].indexOf(saved.uiStyle) >= 0 ? saved.uiStyle : defaults.uiStyle),
+      styleVersion: 2
     };
   } catch (error) {
     return defaults;
@@ -2009,7 +2256,7 @@ function savePersonalization() {
   localStorage.setItem('hfx_personalization', JSON.stringify(Object.assign({}, personalization, {accentVersion: 2})));
 }
 
-var THEME_FAMILIES = ['arch', 'obsidian', 'cyberpunk', 'emerald', 'violet', 'amber'];
+var THEME_FAMILIES = ['arch', 'obsidian', 'cyberpunk', 'emerald', 'violet', 'amber', 'frost', 'rust'];
 var systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 function themeClassFor(family, mode) {
@@ -2054,11 +2301,16 @@ function refreshThemePicker() {
     option.setAttribute('aria-pressed', option.getAttribute('data-family') === themeChoice.family ? 'true' : 'false');
     option.classList.toggle('selected', option.getAttribute('data-family') === themeChoice.family);
   });
-  document.querySelectorAll('.mode-opt').forEach(function(option) {
+  document.querySelectorAll('.mode-opt[data-mode]').forEach(function(option) {
     option.setAttribute('aria-pressed', option.getAttribute('data-mode') === themeChoice.mode ? 'true' : 'false');
   });
   var note = document.getElementById('themeAccentNote');
   if (note) note.hidden = !personalization.accentColor;
+}
+
+// The HyperFlux logo: the teal-green version on dark themes, the gold one on light themes.
+function logoSrc() {
+  return 'logo_hyperflux/hyperflux3-' + (document.body.classList.contains('theme-light-mode') ? 'on-light' : 'on-dark') + '.png';
 }
 
 function applyTheme(theme) {
@@ -2068,7 +2320,7 @@ function applyTheme(theme) {
   var isLightTheme = lightThemeNames.indexOf(nextTheme) >= 0;
   document.body.classList.toggle('theme-light-mode', isLightTheme);
   document.querySelectorAll('.hyperflux-logo-img, .flash-model-logo-img').forEach(function(image) {
-    image.src = 'logo_hyperflux/hyperfluxdesktop.png';
+    image.src = logoSrc();
   });
   // A custom accent is tuned per mode (lighter on dark themes, darker on light ones).
   applyPersonalization();
@@ -2076,15 +2328,17 @@ function applyTheme(theme) {
   return nextTheme;
 }
 
-// "modern" is flat and calm; "legacy" keeps the glass panels and the particle background.
+// "glass" is the tidy frosted layout; "modern" is flat and calm (Glass builds on it); "legacy"
+// keeps the old glass panels and the particle background.
 function applyUiStyle() {
-  var modern = personalization.uiStyle !== 'legacy';
-  document.body.classList.toggle('style-modern', modern);
-  document.body.classList.toggle('style-legacy', !modern);
+  var style = ['glass', 'modern', 'legacy'].indexOf(personalization.uiStyle) >= 0 ? personalization.uiStyle : 'glass';
+  document.body.classList.toggle('style-modern', style !== 'legacy');
+  document.body.classList.toggle('style-glass', style === 'glass');
+  document.body.classList.toggle('style-legacy', style === 'legacy');
   document.querySelectorAll('.style-opt').forEach(function(button) {
-    button.setAttribute('aria-pressed', (button.dataset.style === 'legacy') === !modern ? 'true' : 'false');
+    button.setAttribute('aria-pressed', button.dataset.style === style ? 'true' : 'false');
   });
-  if (modern) pauseCanvasAnimation();
+  if (style !== 'legacy') pauseCanvasAnimation();
   else resumeCanvasAnimation();
 }
 
@@ -2912,6 +3166,10 @@ function codeNotes(message) {
       (run.problem ? '' : '\nOutput:\n' + (output || '(nothing)')));
   }
   (message.files || []).forEach(function(file) { (file.runs || []).forEach(runNote); });
+  ((message.check && message.check.claims) || []).forEach(function(claim) {
+    notes.push('[Double-check by web search: "' + claim.claim + '" ' +
+      (claim.verdict === 'supported' ? 'is supported' : claim.verdict === 'different' ? 'differs from the sources: ' + claim.note : 'was not found') + ']');
+  });
   (message.edits || []).forEach(function(record) {
     if (record.problem) notes.push('[Not changed: ' + record.name + ': ' + record.problem + '.]');
     else if (record.outcome === 'waiting') notes.push('[The change to ' + record.name + ' was not approved yet.]');
@@ -4206,7 +4464,7 @@ function appendMsgToDOM(role, text, attachment, reasoning, reasoningSeconds, mod
     var avatar = mk('div', 'a-ava');
     avatar.setAttribute('aria-hidden', 'true');
     var logo = mk('img', 'flash-model-logo-img');
-    logo.src = 'logo_hyperflux/hyperfluxdesktop.png';
+    logo.src = logoSrc();
     logo.alt = '';
     avatar.appendChild(logo);
     var body = mk('div', 'a-body');
@@ -4226,6 +4484,7 @@ function appendMsgToDOM(role, text, attachment, reasoning, reasoningSeconds, mod
     content.dataset.raw = text || '';
     body.appendChild(buildMessageActions('ai'));
     markCodeTurn(aiNode, modelId, readAttachment);
+    if (saved && saved.check) placeCheckPanel(aiNode, saved.check);
     if (saved && aiNode.classList.contains('code-turn')) {
       (saved.files || []).forEach(function(file) { placeStep(card, buildNamedFileStep(file, saveSessions), content); });
       (saved.edits || []).forEach(function(record) { placeStep(card, buildEditStep(record, saveSessions)); });
@@ -5564,7 +5823,8 @@ var HF = (function(){
         customInstructions: $('customInstructionsSetting').value.trim().slice(0, MAX_CUSTOM_INSTRUCTIONS),
         voice: $('voiceSetting').value,
         voiceRate: Number($('voiceSpeedSetting').value) || 1,
-        uiStyle: personalization.uiStyle
+        uiStyle: personalization.uiStyle,
+        styleVersion: 2
       };
       savePersonalization();
       applyPersonalization();
@@ -5647,7 +5907,7 @@ var HF = (function(){
       applyThemeChoice();
     },
     setUiStyle: function(style){
-      personalization.uiStyle = style === 'legacy' ? 'legacy' : 'modern';
+      personalization.uiStyle = ['glass', 'modern', 'legacy'].indexOf(style) >= 0 ? style : 'glass';
       savePersonalization();
       applyUiStyle();
     },
@@ -5855,7 +6115,7 @@ var HF = (function(){
       var aiNode = mk('div', 'msg-a');
       aiNode.id = aiRowId;
       aiNode.innerHTML = 
-        '<div class="a-ava" aria-hidden="true"><img class="flash-model-logo-img" src="logo_hyperflux/hyperfluxdesktop.png" alt=""></div>' +
+        '<div class="a-ava" aria-hidden="true"><img class="flash-model-logo-img" src="' + logoSrc() + '" alt=""></div>' +
         '<div class="a-body">' +
           '<div class="a-head"><span class="a-name">HyperFlux</span><span class="a-badge"' + (autoPick ? ' title="Auto picked ' + MODEL_TIERS[requestModel].short + ': ' + autoPick[1] + '"' : '') + '>' +
             (autoPick ? 'Auto · ' : '') + MODEL_TIERS[requestModel].short + '</span></div>' +

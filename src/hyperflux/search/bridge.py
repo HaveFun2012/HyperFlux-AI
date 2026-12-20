@@ -194,7 +194,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "Host not allowed."})
             return
         route = urlsplit(self.path).path
-        if route not in ("/search", "/research/plan", "/research/sources", "/research/tidy",
+        if route not in ("/search", "/research/plan", "/research/sources", "/research/tidy", "/research/check",
                          "/local-models/switch", "/vision/install", "/update/install", "/update/skip",
                          "/update/prompted", "/image-helper/enable", "/image-helper/disable",
                          "/image-helper/wake", "/image-helper/used",
@@ -451,7 +451,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = -1
-        limit = 65536 if route == "/research/tidy" else 8192  # a finished answer is longer than a question
+        limit = 65536 if route in ("/research/tidy", "/research/check") else 8192  # a finished answer is longer than a question
         if not 1 <= length <= limit:
             self._discard_body()
             self._send_json(413, {"error": f"Request must be between 1 and {limit} bytes."})
@@ -471,6 +471,13 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         question = data.get("question") if isinstance(data, dict) else None
         if not isinstance(question, str) or not question.strip() or len(question) > 4000:
             self._send_json(400, {"error": "The question must be 1 to 4000 characters."})
+            return
+        if route == "/research/check":
+            answer = data.get("answer")
+            if not isinstance(answer, str) or not answer.strip():
+                self._send_json(400, {"error": "Give the answer to check."})
+                return
+            self._send_json(200, research.double_check(question, answer))
             return
         if route == "/research/plan":
             previous = [str(q)[:100] for q in (data.get("previous") or [])][:6]

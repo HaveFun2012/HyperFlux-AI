@@ -9,7 +9,7 @@ RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1
 
 WEB_DIR = RESOURCE_ROOT / "web"
 WEB_INTERFACE = WEB_DIR / "HyperFlux Web.html"
-DESKTOP_LOGO = WEB_DIR / "logo_hyperflux" / "hyperfluxdesktop.png"
+DESKTOP_LOGO = WEB_DIR / "logo_hyperflux" / "hyperflux3-icon.png"  # window, taskbar and .ico
 DATA_DIR = RESOURCE_ROOT / "data"
 BRAIN_PATH = DATA_DIR / "hf_brain.json"
 

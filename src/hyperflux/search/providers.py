@@ -1,5 +1,12 @@
-"""Fetch raw search results from DDGS, Bing RSS, or DuckDuckGo HTML (in that order)."""
+"""Fetch search results from several engines at once and merge them.
 
+Bing (RSS), DuckDuckGo (HTML) and the ddgs library run in parallel. Their lists are merged by
+reciprocal rank fusion: a page that several engines rank high comes first, and one engine
+being slow or empty no longer holds up the search (ddgs often takes 5 s and returns nothing).
+"""
+
+import threading
+import time
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
@@ -105,46 +112,104 @@ def _search_duckduckgo_html(query):
     return parser.results
 
 
-def fetch_search_results(query: str, max_results=3):
-    """Return up to max_results {title, body, url} dicts; raise RuntimeError if all providers fail."""
+ENGINE_WAIT = 1.5  # seconds to wait for a second engine once one has answered
+ENGINE_TIMEOUT = 8.0  # seconds before giving up on all of them
+_FUSION_K = 60  # the usual constant for reciprocal rank fusion
+
+
+def _engines():
+    return [("bing", _search_bing_rss), ("duckduckgo", lambda query, count: _search_duckduckgo_html(query)),
+            ("ddgs", _search_ddgs)]
+
+
+def _normalize(result):
+    if not isinstance(result, dict):
+        return None
+    title = clean_search_text(str(result.get("title") or ""))
+    body = clean_search_text(str(result.get("body") or ""))
+    url = normalize_result_url(str(result.get("url") or result.get("href") or result.get("link") or ""))
+    if not (title or body):
+        return None
+    return {"title": title or "Untitled result", "body": body, "url": url}
+
+
+def _url_key(url, title):
+    key = (url or title or "").casefold().split("#")[0]
+    for prefix in ("https://", "http://", "www."):
+        key = key[len(prefix):] if key.startswith(prefix) else key
+    return key.rstrip("/")
+
+
+def fuse(lists, max_results):
+    """Merge ranked result lists: each result scores 1/(K + rank) in every list it is in; the
+    longest snippet is kept. Results several engines agree on rise to the top."""
+    scores, merged, order, by_title = {}, {}, [], {}
+    for results in lists:
+        for rank, result in enumerate(results):
+            key = _url_key(result.get("url"), result.get("title"))
+            if not key:
+                continue
+            # The same page in another language or path ("Genshin Impact – Step Into a Vast
+            # Magical World" three times) counts once.
+            title = " ".join(str(result.get("title") or "").casefold().split())
+            if len(title) > 25:
+                key = by_title.setdefault(title, key)
+            if key not in merged:
+                merged[key] = dict(result)
+                order.append(key)
+            elif len(result.get("body") or "") > len(merged[key].get("body") or ""):
+                merged[key]["body"] = result["body"]
+            scores[key] = scores.get(key, 0.0) + 1.0 / (_FUSION_K + rank + 1)
+    order.sort(key=lambda key: -scores[key])  # stable: ties keep the first engine's order
+    return [merged[key] for key in order[:max_results]]
+
+
+def fetch_search_results(query: str, max_results=3, engines=None, wait=ENGINE_WAIT, timeout=ENGINE_TIMEOUT):
+    """Return up to max_results {title, body, url} dicts; raise RuntimeError if every engine fails."""
     query = query.strip()
     max_results = max(1, min(int(max_results), 8))
     if not query:
         return []
+    engines = engines or _engines()
+    found, errors, lock = {}, [], threading.Lock()
+    done = threading.Event()
 
-    fetch_errors = []
-    results = _search_ddgs(query, max_results)
-
-    if not results:
+    def run(name, search):
         try:
-            results = _search_bing_rss(query, max_results)
-        except (requests.exceptions.RequestException, ET.ParseError) as error:
-            fetch_errors.append(f"Bing search unavailable: {error}")
+            results = [r for r in (_normalize(x) for x in (search(query, max_results) or [])) if r]
+        except (requests.exceptions.RequestException, ET.ParseError, ValueError) as error:
+            results = []
+            with lock:
+                errors.append(f"{name} search unavailable: {error}")
+        except Exception as error:  # an engine's own bug must not break the search
+            results = []
+            with lock:
+                errors.append(f"{name} search failed: {error}")
+        with lock:
+            found[name] = results
+            if len(found) == len(engines):
+                done.set()
 
-    if not results:
-        try:
-            results = _search_duckduckgo_html(query)
-        except requests.exceptions.RequestException as error:
-            fetch_errors.append(f"DuckDuckGo search unavailable: {error}")
-
-    if not results and fetch_errors:
-        raise RuntimeError(fetch_errors[0])
-
-    normalized = []
-    for result in results:
-        if not isinstance(result, dict):
-            continue
-        title = clean_search_text(str(result.get("title") or ""))
-        body = clean_search_text(str(result.get("body") or ""))
-        url = normalize_result_url(
-            str(result.get("url") or result.get("href") or result.get("link") or "")
-        )
-        if title or body:
-            normalized.append({
-                "title": title or "Untitled result",
-                "body": body,
-                "url": url,
-            })
-        if len(normalized) >= max_results:
+    for name, search in engines:
+        threading.Thread(target=run, args=(name, search), daemon=True).start()
+    started = time.monotonic()
+    first_answer = None
+    while not done.is_set():
+        now = time.monotonic()
+        with lock:
+            answered = sum(1 for results in found.values() if results)
+        if answered >= 2:
+            break  # two engines agree on enough; the slow one is not waited for
+        if answered and first_answer is None:
+            first_answer = now
+        if now - started >= timeout or (first_answer is not None and now - first_answer >= wait):
             break
-    return normalized
+        done.wait(0.05)
+    with lock:
+        lists = [found[name] for name, _ in engines if found.get(name)]
+        problems = list(errors)
+    if not lists:
+        if problems:
+            raise RuntimeError(problems[0])
+        return []
+    return fuse(lists, max_results)
