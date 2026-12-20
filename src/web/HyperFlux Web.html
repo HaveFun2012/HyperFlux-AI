@@ -664,7 +664,9 @@ body.sb-collapsed .sb{margin-left:calc(-1 * var(--sbw) - 12px);opacity:0;pointer
 ::-webkit-scrollbar-thumb:hover{background:var(--ac);background-clip:content-box}
 ::-webkit-scrollbar-corner{background:transparent}
 /* Interface style: Modern (flat, calm) and Legacy (glass and particles) */
-.style-switch{grid-template-columns:1fr 1fr}
+.style-switch{grid-template-columns:1fr 1fr 1fr}
+.home-style-switch{display:grid;grid-template-columns:1fr 1fr}
+.home-style-opt{display:flex;flex-direction:column;gap:2px;padding:10px 8px;line-height:1.3}
 .style-hint{display:block;margin:8px 0 4px}
 .style-opt{display:flex;flex-direction:column;gap:2px;padding:10px 8px;line-height:1.3}
 .style-opt small{font:500 10.5px var(--font);color:var(--t3)}
@@ -956,92 +958,35 @@ body.style-glass .quick-start{background:var(--glass-2)}
 .quick-start:hover,body.style-glass .quick-start:hover{background:var(--acbg);transform:translateY(-2px);box-shadow:none}
 .quick-start i{image-rendering:pixelated}
 @media (prefers-reduced-motion:reduce){.home-h::after{animation:none}}
-/* ==== v2.0.0 · Cipher: this update's interface style, made for HyperFlux Code ==================
-   Sharp cut corners, HUD brackets, a fine grid with scanlines, monospace labels and glowing accent
-   edges. Works with every colour theme, dark or light. Builds on Modern (style-modern is on too). */
-body.style-cipher{--r3:0px;--r6:0px;--r7:0px;--rp:0px;--line:color-mix(in srgb,var(--ac) 26%,transparent);
-  --line-soft:color-mix(in srgb,var(--ac) 13%,transparent);--surface:color-mix(in srgb,var(--bg) 86%,var(--ac) 4%);
-  --surface-2:color-mix(in srgb,var(--bg) 76%,var(--ac) 8%);--glow:0 0 0 1px var(--line),0 0 22px color-mix(in srgb,var(--ac) 14%,transparent);
-  --scan:rgba(255,255,255,.018)}
-body.style-cipher.theme-light-mode{--surface:color-mix(in srgb,var(--bg) 70%,#fff 30%);--surface-2:color-mix(in srgb,var(--bg) 88%,var(--ac) 8%);--scan:rgba(0,0,0,.025);
-  --glow:0 0 0 1px var(--line),0 8px 22px rgba(15,23,42,.08)}
-body.style-cipher .shell{padding:12px;gap:12px;background:
-  repeating-linear-gradient(0deg,var(--scan) 0 1px,transparent 1px 3px),
-  linear-gradient(var(--line-soft) 1px,transparent 1px) 0 0/40px 40px,
-  linear-gradient(90deg,var(--line-soft) 1px,transparent 1px) 0 0/40px 40px,
-  radial-gradient(ellipse 70% 50% at 70% 0%,color-mix(in srgb,var(--ac) 12%,transparent),transparent 70%),var(--bg)}
-body.style-cipher .panel{background:var(--surface);border:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;clip-path:polygon(0 16px,16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
-/* HUD brackets on the two corners that aren't cut */
-body.style-cipher .chat-card.panel{background:
+/* ==== Home page style: v2.0.0 · Cipher =============================================
+   This update's look, for the home page only (Settings > Appearance > Home page): cut corners,
+   HUD brackets, a faint grid and accent edges. The sidebar, chats, menus and Settings keep the
+   interface style. */
+body.home-cipher .chat-card.home-active{--line:color-mix(in srgb,var(--ac) 26%,transparent);--line-soft:color-mix(in srgb,var(--ac) 13%,transparent);
+  --surface:color-mix(in srgb,var(--bg) 86%,var(--ac) 4%);--surface-2:color-mix(in srgb,var(--bg) 76%,var(--ac) 8%);
+  --grid:color-mix(in srgb,var(--ac) 7%,transparent);border-radius:0;border-color:var(--line-soft);clip-path:polygon(0 12px,12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);background:
   linear-gradient(var(--ac3),var(--ac3)) top 10px right 10px/18px 2px no-repeat,linear-gradient(var(--ac3),var(--ac3)) top 10px right 10px/2px 18px no-repeat,
   linear-gradient(var(--ac3),var(--ac3)) bottom 10px left 10px/18px 2px no-repeat,linear-gradient(var(--ac3),var(--ac3)) bottom 10px left 10px/2px 18px no-repeat,
-  var(--surface)}
-body.style-cipher .topbar.panel{background:none;border:0;clip-path:none;height:44px;padding:0 4px}
-body.style-cipher .topbar .settings-btn{display:none}
-body.style-cipher .server-log-btn .btn-label{display:none}
-body.style-cipher .icon-btn,body.style-cipher .server-log-btn{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
-body.style-cipher .icon-btn:hover,body.style-cipher .server-log-btn:hover{border-color:var(--line);background:var(--surface-2)}
-body.style-cipher .spill{flex:0 1 auto;border-radius:0;padding:6px 12px;border:1px solid var(--line-soft);background:var(--surface);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
-body.style-cipher .stxt{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
-body.style-cipher .logo-text,body.style-cipher .sb-head .brand-name{letter-spacing:.02em}
-body.style-cipher .space-switch{border-radius:0;background:var(--bg);border:1px solid var(--line-soft);padding:3px;clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
-body.style-cipher .space-switch button{border-radius:0;font:700 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
-body.style-cipher .space-switch button.active,body.style-cipher .space-switch button[aria-selected="true"]{background:var(--acbg);color:var(--t1);box-shadow:inset 0 -2px 0 var(--ac3);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
-body.style-cipher .btn-new{border-radius:0;border:0;background:var(--ac);color:#fff;justify-content:center;padding:11px 14px;clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
-  font:800 12px var(--mono);letter-spacing:.12em;text-transform:uppercase}
-body.style-cipher .btn-new:hover{background:repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 6px,transparent 6px 12px),var(--ac);filter:brightness(1.06)}
-body.style-cipher .hist-search{border-radius:0;background:var(--bg);border:1px solid var(--line-soft)}
-body.style-cipher .h-sec,body.style-cipher .h-group{font-family:var(--mono);letter-spacing:.14em}
-body.style-cipher .h-item{border:0;border-radius:0;color:var(--t2)}
-body.style-cipher .h-item:hover{background:var(--surface-2)}
-body.style-cipher .h-item.active,body.style-cipher .h-item[aria-current="true"]{background:var(--acbg);color:var(--t1);box-shadow:inset 2px 0 0 var(--ac3)}
-body.style-cipher .sb-foot{border-top:1px solid var(--line-soft)}
-body.style-cipher .sf-btn{border-radius:0;border:0;background:none}
-body.style-cipher .sf-btn:hover{background:var(--surface-2)}
-/* Chat */
-body.style-cipher .u-bub{background:var(--surface-2);color:var(--t1);border:0;border-radius:0;box-shadow:inset 2px 0 0 var(--ac3);clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
-body.style-cipher .a-name,body.style-cipher .a-head b{font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;font-size:12px}
-body.style-cipher .a-badge,body.style-cipher .model-badge{border-radius:0;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
-body.style-cipher .a-content code{border:0;border-radius:0;background:var(--surface-2)}
-body.style-cipher .a-content .code-block{border-radius:0;border-color:var(--line);clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
-body.style-cipher .a-content .code-head{border-bottom-color:var(--line-soft);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em}
-body.style-cipher .a-content pre code{background:none;padding:0}
-body.style-cipher .reasoning-details{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
-body.style-cipher .act-btn{border-radius:0;border-color:var(--line-soft);background:none}
-body.style-cipher .act-btn:hover{border-color:var(--line);background:var(--surface-2)}
-body.style-cipher .check-panel{border-radius:0;border-color:var(--line);background:var(--surface);clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
-/* Message box */
-body.style-cipher .inp-box,body.style-cipher .home-inp{border-radius:0;background:var(--surface);border:1px solid var(--line);box-shadow:none;clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);backdrop-filter:none;-webkit-backdrop-filter:none}
-body.style-cipher .inp-box:focus-within,body.style-cipher .home-inp:focus-within{border-color:var(--ac3);box-shadow:inset 0 0 0 1px var(--ac3),0 0 26px color-mix(in srgb,var(--ac) 18%,transparent)}
-body.style-cipher .attach-btn,body.style-cipher .model-btn,body.style-cipher .think-btn{border-radius:0;border:1px solid var(--line-soft);background:var(--bg);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
-  font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
-body.style-cipher .attach-btn:hover,body.style-cipher .model-btn:hover,body.style-cipher .think-btn:hover{border-color:var(--line);background:var(--surface-2)}
-body.style-cipher .think-btn[aria-pressed="true"]{background:var(--acbg);border-color:var(--line);color:var(--ac3)}
-body.style-cipher .send-btn,body.style-cipher .go-btn{border-radius:0;clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
-body.style-cipher .inp-hint{font:500 10.5px var(--mono);letter-spacing:.04em;opacity:.7}
-body.style-cipher .inp-hint .keys{display:none}
-/* Home */
-body.style-cipher .home-h{text-transform:uppercase;font-weight:900;letter-spacing:-.01em;font-size:36px}
-body.style-cipher .home-greeting::before{content:"// "}
-body.style-cipher .quick-start{background:var(--surface);font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
-body.style-cipher .quick-start:hover{background:var(--acbg)}
-body.style-cipher .home-cards{align-items:start}
-body.style-cipher .release-card,body.style-cipher .demo-card{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);box-shadow:none;clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
-body.style-cipher .home-cards .release-list{max-height:248px;overflow-y:auto;padding-right:6px}
-body.style-cipher .release-title,body.style-cipher .demo-title{text-transform:uppercase;letter-spacing:.02em}
-body.style-cipher .version-badge,body.style-cipher .release-control,body.style-cipher .demo-control,body.style-cipher .demo-action{border-radius:0}
-/* Menus, settings */
-body.style-cipher .model-menu,body.style-cipher .slash-menu,body.style-cipher .effort-menu{border-radius:0;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 92%,var(--ac) 4%);clip-path:polygon(0 12px,12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);backdrop-filter:none;-webkit-backdrop-filter:none}
-body.style-cipher .effort-opt,body.style-cipher .model-opt{border-radius:0}
-body.style-cipher .modal{border-radius:0;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 94%,var(--ac) 3%);clip-path:polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
-body.style-cipher .settings-tab{border-radius:0;font-family:var(--mono);letter-spacing:.04em}
-body.style-cipher .settings-tab.active,body.style-cipher .settings-tab[aria-selected="true"]{box-shadow:inset 2px 0 0 var(--ac3)}
-body.style-cipher .setting-row input,body.style-cipher .setting-row select,body.style-cipher .setting-row textarea,body.style-cipher .memory-add input{border-radius:0;font-family:var(--font)}
-body.style-cipher .mode-switch,body.style-cipher .mode-opt,body.style-cipher .theme-opt,body.style-cipher .memory-item{border-radius:0}
-body.style-cipher .settings-foot button,body.style-cipher .setting-actions button,body.style-cipher .link-btn{border-radius:0}
-body.style-cipher ::-webkit-scrollbar-thumb{border-radius:0}
+  linear-gradient(var(--grid) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/48px 48px,
+  radial-gradient(ellipse 70% 50% at 50% 0%,color-mix(in srgb,var(--ac) 12%,transparent),transparent 70%),
+  color-mix(in srgb,var(--bg) 88%,var(--ac) 3%);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.home-cipher.theme-light-mode .chat-card.home-active{--surface:color-mix(in srgb,var(--bg) 70%,#fff 30%);--surface-2:color-mix(in srgb,var(--bg) 88%,var(--ac) 8%)}
+body.home-cipher .home::before{display:none}  /* the grid replaces the dot field */
+body.home-cipher .home .home-greeting::before{content:"// "}
+body.home-cipher .home .home-inp{border-radius:0;background:var(--surface);border:1px solid var(--line);box-shadow:none;clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.home-cipher .home .home-inp:focus-within{border-color:var(--ac3);box-shadow:inset 0 0 0 1px var(--ac3),0 0 26px color-mix(in srgb,var(--ac) 18%,transparent)}
+body.home-cipher .home .attach-btn,body.home-cipher .home .model-btn,body.home-cipher .home .think-btn{border-radius:0;border:1px solid var(--line-soft);background:var(--bg);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+body.home-cipher .home .attach-btn:hover,body.home-cipher .home .model-btn:hover,body.home-cipher .home .think-btn:hover{border-color:var(--line);background:var(--surface-2)}
+body.home-cipher .home .think-btn[aria-pressed="true"]{background:var(--acbg);border-color:var(--line);color:var(--ac3)}
+body.home-cipher .home .go-btn{border-radius:0;clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+body.home-cipher .home .quick-start{background:var(--surface)}
+body.home-cipher .home .quick-start:hover{background:var(--acbg)}
+body.home-cipher .home .home-cards{align-items:start}
+body.home-cipher .home .release-card,body.home-cipher .home .demo-card{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);box-shadow:none;clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.home-cipher .home .home-cards .release-list{max-height:248px;overflow-y:auto;padding-right:6px}
+body.home-cipher .home .version-badge,body.home-cipher .home .release-control,body.home-cipher .home .demo-control,body.home-cipher .home .demo-action{border-radius:0}
 
-/* The HyperFlux Code banner on the home page (every style; loudest in Cipher). */
+/* The HyperFlux Code banner on the home page (every style; sharpest in the Cipher home page). */
 .code-promo{display:flex;align-items:center;gap:18px;margin:22px auto 0;padding:16px 18px;text-align:left;border:1px solid var(--acbr);
   border-radius:var(--r6,18px);background:linear-gradient(110deg,var(--acbg),transparent 70%),var(--g1)}
 .code-promo-text{flex:1;min-width:0}
@@ -1054,13 +999,12 @@ body.style-cipher ::-webkit-scrollbar-thumb{border-radius:0}
 .code-promo-go:hover i{transform:translateX(3px)}
 body.space-code .code-promo{display:none}
 @media (max-width:640px){.code-promo{flex-direction:column;align-items:flex-start}}
-body.style-cipher .code-promo{position:relative;border-radius:0;border-color:var(--line);clip-path:polygon(0 16px,16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);
-  background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ac) 7%,transparent) 0 10px,transparent 10px 20px),
-  linear-gradient(100deg,color-mix(in srgb,var(--ac) 16%,transparent),transparent 65%),var(--surface)}
-body.style-cipher .code-promo::after{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--ac3)}
-body.style-cipher .code-promo-title{text-transform:uppercase;letter-spacing:.01em;font-size:18px}
-body.style-cipher .code-promo-go{border-radius:0;clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);font:800 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
-body.style-cipher .code-promo-go:hover{background:repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 6px,transparent 6px 12px),var(--ac)}
+body.home-cipher .code-promo{position:relative;border-radius:0;border-color:var(--line);clip-path:polygon(0 16px,16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 13%,transparent),transparent 65%),var(--surface)}
+body.home-cipher .code-promo::after{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--ac3)}
+body.home-cipher .code-promo-go{border-radius:0;clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+/* Code chats: the spinner line says what the model is doing, so the folded thinking box waits until it's done. */
+.msg-a.code-turn.has-spinner .reasoning-details.thinking-active{display:none}
 </style>
 </head>
 <body class="theme-default">
@@ -1316,12 +1260,17 @@ body.style-cipher .code-promo-go:hover{background:repeating-linear-gradient(135d
         <h4>Interface style</h4>
         <p class="panel-sub">Everything here changes right away.</p>
         <div class="mode-switch style-switch" role="group" aria-label="Interface style">
-          <button class="mode-opt style-opt" type="button" data-style="cipher" aria-pressed="false" onclick="HF.setUiStyle('cipher')">v2.0.0 &middot; Cipher<small>This update&rsquo;s style &middot; new</small></button>
           <button class="mode-opt style-opt" type="button" data-style="glass" aria-pressed="false" onclick="HF.setUiStyle('glass')">Glass<small>Tidy frosted glass</small></button>
           <button class="mode-opt style-opt" type="button" data-style="modern" aria-pressed="false" onclick="HF.setUiStyle('modern')">Modern<small>Clean and flat</small></button>
           <button class="mode-opt style-opt" type="button" data-style="legacy" aria-pressed="false" onclick="HF.setUiStyle('legacy')">Legacy<small>Glass and particles</small></button>
         </div>
-        <p class="setting-hint style-hint">The interface style changes the layout and surfaces; the theme below changes the colours. Each big update brings its own style: v2.0.0 &middot; Cipher is made for HyperFlux Code. Glass looks best with Frost or Rust.</p>
+        <p class="setting-hint style-hint">The interface style changes the layout and surfaces; the theme below changes the colours. Glass looks best with Frost or Rust.</p>
+        <h4>Home page</h4>
+        <div class="mode-switch home-style-switch" role="group" aria-label="Home page style">
+          <button class="mode-opt home-style-opt" type="button" data-home="cipher" aria-pressed="false" onclick="HF.setHomeStyle('cipher')">v2.0.0 &middot; Cipher<small>This update&rsquo;s look &middot; new</small></button>
+          <button class="mode-opt home-style-opt" type="button" data-home="standard" aria-pressed="false" onclick="HF.setHomeStyle('standard')">Standard<small>Follows the interface style</small></button>
+        </div>
+        <p class="setting-hint">Only the home page changes. Each big update brings its own look; v2.0.0 &middot; Cipher is made for HyperFlux Code.</p>
         <h4>Theme</h4>
         <div class="theme-section-label">Mode</div>
         <div class="mode-switch" role="group" aria-label="Mode">
@@ -2116,10 +2065,15 @@ function thinkingStep(reasoning) {
   var lines = String(reasoning || '').split('\n');
   for (var i = lines.length - 1; i >= 0; i--) {
     var line = lines[i].trim();
-    var heading = line.match(/^(?:#{1,4}\s+(.{3,60}?)|\*\*([^*]{3,60})\*\*:?)\s*$/);
-    if (heading) return (heading[1] || heading[2]).replace(/[.:\u2026]+$/, '').trim();
-    var note = line.match(/^(goal|facts|cause|plan|check)\s*:/i);
-    if (note) return CODE_NOTE_STEPS[note[1].toLowerCase()];
+    // "## Comparing options", "**Checking the units**", "**Goal:** ...", "1. **Identify the core concept:** ..."
+    var heading = line.match(/^(?:(?:[-*\u2022]|\d+[.)])\s+)?(?:#{1,4}\s+(.{3,60}?)\s*$|\*\*([^*]{3,60}?)\*\*)/);
+    var label = heading ? (heading[1] || heading[2]).replace(/[.:\u2026]+$/, '').trim() : '';
+    if (!label) {
+      var note = line.match(/^(goal|facts|cause|plan|check)\s*:/i);  // Cipher's plain notes
+      if (note) label = note[1];
+    }
+    if (!label || /^(?:steps?|answer|final answer|summary|note)$/i.test(label)) continue;
+    return CODE_NOTE_STEPS[label.toLowerCase()] || label.charAt(0).toUpperCase() + label.slice(1);
   }
   return '';
 }
@@ -2283,13 +2237,13 @@ var releaseNotes = [
       'HyperFlux Code reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
       'Run a .py or .js file from a Code chat with the Run button (/run in the terminal): output in the chat, stopped after 15 s, and Ask Cipher 1 to fix if it fails.',
       'After you approve a change to a .py or .js file, HyperFlux Code tests it once and shows the real output. Code written as a plain code block (the whole file, or Python functions) can be applied too, and HyperFlux says when there is nothing to change.',
-      'This update\u2019s own style, v2.0.0 \u00b7 Cipher, made for HyperFlux Code: sharp cut corners, HUD brackets, a grid with scanlines and monospace labels. It\u2019s on for everyone once; switch in Settings > Appearance > Interface style.',
+      'This update\u2019s home page look, v2.0.0 \u00b7 Cipher, made for HyperFlux Code: cut corners, HUD brackets, a faint grid and accent edges, on the home page only. Switch it in Settings > Appearance > Home page.',
       'A banner on the home page for HyperFlux Code: what Cipher 1 does and a button that opens it.',
       'Also new: Glass, a tidier frosted-glass style, and two new themes, Frost and Rust.',
       'A new HyperFlux logo, in the app, the window and the installer.',
       'Faster, sharper web search: several search engines are asked at once and their results combined, so a search takes about a second instead of five, with better page ranking and newer pages first for current questions.',
       'Faster answers in HyperFlux chat: it no longer asks the model whether to search before answering. It answers from what it knows, and searches only for current things (news, prices, versions, “latest”) or when you say search.',
-      'Effort replaces Think: Low (no thinking), Medium (thinks briefly when a question needs it) or High (thinks carefully). The status shows what it is thinking about as it goes.',
+      'Effort replaces Think: Low (no thinking), Medium (thinks briefly when a question needs it) or High (thinks carefully). One line shows what it is thinking about; the thinking itself stays folded unless you open it.',
       'Replies start sooner in long chats (the model no longer re-reads the whole chat each time) and the text flows in smoothly, with the logo turning while it works.',
       'Memory: say “remember that…” or type /remember, and HyperFlux keeps it for every chat. See or remove it in Settings > Personal > Memory, or with /memory and /forget.',
       'Double-check, under any answer: it picks out the facts, searches each one on the web and marks it supported, different from the sources (with what they say) or not found, with links.',
@@ -2439,7 +2393,7 @@ var featureDemos = [
   },
   {
     title: 'Make it yours',
-    description: 'Four interface styles (v2.0.0 \u00b7 Cipher, Glass, Modern, Legacy) and eight colour themes, each in Dark, Light or Match system.',
+    description: 'Three interface styles (Glass, Modern, Legacy), a home page look for each big update (v2.0.0 \u00b7 Cipher) and eight colour themes, each in Dark, Light or Match system.',
     actionLabel: 'Explore themes',
     action: 'themes'
   },
@@ -2525,7 +2479,7 @@ function changeReleaseNotes(direction) {
 
 function loadPersonalization() {
   var defaults = {displayName: '', accentColor: '', textSize: 'medium', persona: 'default', customInstructions: '',
-                  voice: '', voiceRate: 1, uiStyle: 'cipher', styleVersion: 3};
+                  voice: '', voiceRate: 1, uiStyle: 'glass', homeStyle: 'cipher', styleVersion: 3};
   try {
     var saved = JSON.parse(localStorage.getItem('hfx_personalization') || '{}');
     var accentColor = typeof saved.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.accentColor)
@@ -2542,9 +2496,10 @@ function loadPersonalization() {
       customInstructions: typeof saved.customInstructions === 'string' ? saved.customInstructions.slice(0, MAX_CUSTOM_INSTRUCTIONS) : '',
       voice: typeof saved.voice === 'string' ? saved.voice : '',
       voiceRate: Number.isFinite(Number(saved.voiceRate)) ? Math.min(1.4, Math.max(0.6, Number(saved.voiceRate))) : 1,
-      // 2.0.0 brings its own style, Cipher: everyone starts on it once and can switch back in Appearance.
-      uiStyle: (saved.styleVersion || 0) < 3 ? 'cipher'
-        : (UI_STYLES.indexOf(saved.uiStyle) >= 0 ? saved.uiStyle : defaults.uiStyle),
+      // A saved style is always kept across updates. (A test build had Cipher as a whole-app style;
+      // it is the home page's look now.)
+      uiStyle: UI_STYLES.indexOf(saved.uiStyle) >= 0 ? saved.uiStyle : defaults.uiStyle,
+      homeStyle: HOME_STYLES.indexOf(saved.homeStyle) >= 0 ? saved.homeStyle : defaults.homeStyle,
       styleVersion: 3
     };
   } catch (error) {
@@ -2629,16 +2584,21 @@ function applyTheme(theme) {
   return nextTheme;
 }
 
-// Each big update brings its own style; "cipher" is 2.0.0's, made for HyperFlux Code (sharp cut
-// corners, HUD brackets, a grid and scanlines; Modern underneath).
-var UI_STYLES = ['cipher', 'glass', 'modern', 'legacy'];
+var UI_STYLES = ['glass', 'modern', 'legacy'];
+// The home page has its own look, separate from the interface style. Each big update brings one;
+// "cipher" is 2.0.0's, made for HyperFlux Code. "standard" follows the interface style.
+var HOME_STYLES = ['cipher', 'standard'];
 // "glass" is the tidy frosted layout; "modern" is flat and calm (Glass builds on it); "legacy"
 // keeps the old glass panels and the particle background.
 function applyUiStyle() {
-  var style = UI_STYLES.indexOf(personalization.uiStyle) >= 0 ? personalization.uiStyle : 'cipher';
+  var style = UI_STYLES.indexOf(personalization.uiStyle) >= 0 ? personalization.uiStyle : 'glass';
+  var home = HOME_STYLES.indexOf(personalization.homeStyle) >= 0 ? personalization.homeStyle : 'cipher';
   document.body.classList.toggle('style-modern', style !== 'legacy');
   document.body.classList.toggle('style-glass', style === 'glass');
-  document.body.classList.toggle('style-cipher', style === 'cipher');
+  document.body.classList.toggle('home-cipher', home === 'cipher');
+  document.querySelectorAll('.home-style-opt').forEach(function(button) {
+    button.setAttribute('aria-pressed', button.dataset.home === home ? 'true' : 'false');
+  });
   document.body.classList.toggle('style-legacy', style === 'legacy');
   document.querySelectorAll('.style-opt').forEach(function(button) {
     button.setAttribute('aria-pressed', button.dataset.style === style ? 'true' : 'false');
@@ -3557,15 +3517,20 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
   // The system turn depends only on the model and settings, never on the message, so it is the
   // same for every message of a chat and KoboldCpp reuses what it already read (re-reading a long
   // chat took ~15 s on a 4 GB GPU). Whatever this message needs goes in a note at its end.
-  var canThink = model.thinking !== 'never';
-  systemInstruction += '\n' + (
-    !canThink ? NO_THINKING_GUIDANCE
-      : model.code ? CODE_THINKING_GUIDANCE
-      : model.thinking === 'always' ? DEEP_THINKING_GUIDANCE : THINKING_GUIDANCE
-  );
+  // Horizon always thinks (its guidance and Gemma's <|think|> switch stay in the system turn) and Flash
+  // never does. Apex and Cipher think only when Effort says so; for them the switch is left out and the
+  // thinking guidance (or "answer directly") goes in this message's note. With <|think|> always on, a
+  // message that shouldn't think got its reasoning written into the answer as plain text.
+  var alwaysThinks = model.thinking === 'always';
+  if (model.thinking === 'never') systemInstruction += '\n' + NO_THINKING_GUIDANCE;
+  if (alwaysThinks) systemInstruction += '\n' + DEEP_THINKING_GUIDANCE;
   systemInstruction += '\n' + APP_LINE;
   var gemma = modelFamily() === 'gemma4';
   var notes = [];
+  if (model.thinking === 'toggle') {
+    notes.push(thinkingExempt ? NO_THINKING_GUIDANCE + ' Do not write out your reasoning or plan; start with the answer itself.'
+      : (model.code ? CODE_THINKING_GUIDANCE : THINKING_GUIDANCE));
+  }
   // A model that doesn't think on its own is asked to; one that always thinks is asked not to.
   if (!gemma) notes.push(thinkingExempt ? ASK_NOT_TO_THINK : ASK_TO_THINK);
   if (!thinkingExempt && intentText !== undefined) {
@@ -3578,14 +3543,13 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
     notes.push([REALITY_CHECK_HINT].concat(nameWordNotes(intent)).join('\n'));
   }
   if (currentPicture || historyPicture >= 0) notes.push(IMAGE_HONESTY_RULE);
-  // Gemma 4 format. <|think|> at the top of the system turn turns on native thinking; the model
-  // then writes <|channel>thought ... <channel|> before the answer. A message that shouldn't
-  // think gets an empty thought (what Gemma 4 itself writes when it skips thinking), so the
-  // <|think|> can stay and the start of the prompt doesn't change.
+  // Gemma 4 format. A reply that thinks is started inside the thought channel (<|channel>thought),
+  // so the model writes its thinking there and closes it with <channel|> before the answer. Horizon
+  // also has <|think|>; when it skips thinking (a greeting) it gets an empty thought.
   var nativeThinking = usesGemmaThinking(thinkingExempt);
   var format = chatFormat();
   var systemTurn =
-    format.open('system') + (gemma && canThink ? '<|think|>\n' : '') + systemInstruction + format.close;
+    format.open('system') + (gemma && alwaysThinks ? '<|think|>\n' : '') + systemInstruction + format.close;
   var noteText = notes.length ? '\n\n[HyperFlux note for this message, not written by the user:\n' + notes.join('\n') + ']' : '';
   // Gemma 4 treats <|think|> as permission, not an order, and sometimes skips
   // thinking even on Horizon. Opening the thought channel for it makes it think.
@@ -3593,7 +3557,7 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
     format.open('user') + (currentPicture ? visualPlaceholders(attachment) : '') + (currentSound ? soundPlaceholder(attachment) : '') +
     prompt + formatAttachmentContext(attachment, true) + noteText +
     (thinkingExempt ? noThinkToken() : '') +
-    format.close + format.open('model') + (nativeThinking ? THINK_PREFILL : (gemma && canThink ? EMPTY_THOUGHT : ''));
+    format.close + format.open('model') + (nativeThinking ? THINK_PREFILL : (gemma && alwaysThinks ? EMPTY_THOUGHT : ''));
   // KoboldCpp keeps maxLength tokens free for the reply, so the prompt gets the rest.
   var promptTokens = Math.max(512, effectiveContextLength() - modelReplyBudget(modelId));
   var shown = currentPicture ? attachment : (historyPicture >= 0 ? messages[historyPicture].attachment : null);
@@ -4346,7 +4310,7 @@ function renderAssistantContent(contentNode, text, reasoning, streaming, thinkin
       details = mk('details', 'reasoning-details');
     }
     details.className = 'reasoning-details' + (thinking.active ? ' thinking-active' : '');
-    details.open = userChoice ? userChoice === 'open' : Boolean(thinking.active);
+    details.open = userChoice === 'open';  // folded unless the user opens it; the label says what it's doing
     summary = details.querySelector('summary');
     reasoningText = details.querySelector('.reasoning-summary');
     if (!summary) {
@@ -6337,6 +6301,7 @@ var HF = (function(){
         voice: $('voiceSetting').value,
         voiceRate: Number($('voiceSpeedSetting').value) || 1,
         uiStyle: personalization.uiStyle,
+        homeStyle: personalization.homeStyle,
         styleVersion: 3
       };
       savePersonalization();
@@ -6420,7 +6385,12 @@ var HF = (function(){
       applyThemeChoice();
     },
     setUiStyle: function(style){
-      personalization.uiStyle = ['glass', 'modern', 'legacy'].indexOf(style) >= 0 ? style : 'glass';
+      personalization.uiStyle = UI_STYLES.indexOf(style) >= 0 ? style : 'glass';
+      savePersonalization();
+      applyUiStyle();
+    },
+    setHomeStyle: function(home){
+      personalization.homeStyle = HOME_STYLES.indexOf(home) >= 0 ? home : 'cipher';
       savePersonalization();
       applyUiStyle();
     },
