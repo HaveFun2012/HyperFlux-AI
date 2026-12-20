@@ -664,7 +664,7 @@ body.sb-collapsed .sb{margin-left:calc(-1 * var(--sbw) - 12px);opacity:0;pointer
 ::-webkit-scrollbar-thumb:hover{background:var(--ac);background-clip:content-box}
 ::-webkit-scrollbar-corner{background:transparent}
 /* Interface style: Modern (flat, calm) and Legacy (glass and particles) */
-.style-switch{grid-template-columns:1fr 1fr 1fr}
+.style-switch{grid-template-columns:1fr 1fr}
 .style-hint{display:block;margin:8px 0 4px}
 .style-opt{display:flex;flex-direction:column;gap:2px;padding:10px 8px;line-height:1.3}
 .style-opt small{font:500 10.5px var(--font);color:var(--t3)}
@@ -893,6 +893,174 @@ body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .mod
 .theme-light-mode .dc-row.supported .check-mark{color:#047857}
 .theme-light-mode .dc-row.different .check-mark,.theme-light-mode .dc-row.different .check-note{color:#b45309}
 body.style-glass .check-panel{border-color:var(--glass-line);background:var(--glass);border-radius:16px}
+/* Effort menu (Low / Medium / High), opened from the brain button. */
+.think-btn .effort-caret{font-size:9px;opacity:.6;margin-left:-2px}
+.think-btn.locked .effort-caret{display:none}
+.effort-menu{position:fixed;z-index:960;width:258px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--g3) 78%,var(--bg));
+  backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border:1px solid var(--gb2);box-shadow:var(--sdw);
+  animation:hfMenuIn .14s ease-out}
+@keyframes hfMenuIn{from{opacity:0;transform:translateY(4px) scale(.98)}}
+.effort-title{padding:6px 10px 4px;color:var(--t3);font:700 11px var(--font);letter-spacing:.06em;text-transform:uppercase}
+.effort-opt{display:flex;align-items:center;gap:12px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--t2);text-align:left;cursor:pointer;font:inherit}
+.effort-opt:hover,.effort-opt:focus-visible{background:var(--gs);outline:none}
+.effort-opt[aria-checked="true"]{background:var(--acbg);color:var(--t1)}
+.effort-text{display:flex;flex-direction:column;gap:1px}
+.effort-text b{font:600 13px var(--font);color:var(--t1)}
+.effort-text small{font-size:11.5px;color:var(--t3);line-height:1.35}
+.effort-bars{display:flex;align-items:flex-end;gap:2px;height:14px;flex:0 0 auto}
+.effort-bars i{width:4px;border-radius:2px;background:var(--gb2)}
+.effort-bars i:nth-child(1){height:6px}.effort-bars i:nth-child(2){height:10px}.effort-bars i:nth-child(3){height:14px}
+.effort-bars[data-level="low"] i:nth-child(1),.effort-bars[data-level="medium"] i:nth-child(-n+2),.effort-bars[data-level="high"] i{background:var(--ac3)}
+body.style-glass .effort-menu{border-color:var(--glass-line);background:var(--glass-3);border-radius:18px}
+/* HyperFlux chat while it works: the logo ticks round and glows; a cursor follows the new text. */
+@keyframes hfLogoTick{0%{transform:rotate(0) scale(1)}35%{transform:rotate(60deg) scale(.9)}50%,100%{transform:rotate(60deg) scale(1)}}
+@keyframes hfLogoGlow{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 6px var(--acbr))}}
+.msg-a.working .a-ava img{animation:hfLogoTick 1.4s cubic-bezier(.5,0,.2,1) infinite,hfLogoGlow 2.8s ease-in-out infinite}
+@keyframes hfCaret{0%,45%{opacity:1}55%,100%{opacity:0}}
+.msg-a.working .a-content.streaming .assistant-answer>p:last-child::after,
+.msg-a.working .a-content.streaming .assistant-answer>ul:last-child>li:last-child::after,
+.msg-a.working .a-content.streaming .assistant-answer>ol:last-child>li:last-child::after{
+  content:"";display:inline-block;width:.5em;height:1.05em;margin-left:2px;vertical-align:-.15em;border-radius:2px;
+  background:var(--ac3);animation:hfCaret 1s step-end infinite}
+@media (prefers-reduced-motion:reduce){.msg-a.working .a-ava img{animation:none}}
+/* Memory list in Settings > Personalization */
+.memory-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.memory-list.off{opacity:.55}
+.memory-item{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--gs);border:1px solid var(--gb);color:var(--t2);font-size:13px;line-height:1.4}
+.memory-item span{flex:1;min-width:0;overflow-wrap:anywhere}
+.memory-del{flex:0 0 auto;width:26px;height:26px;border-radius:8px;border:0;background:none;color:var(--t3);cursor:pointer}
+.memory-del:hover{background:var(--gb);color:var(--t1)}
+.memory-empty{color:var(--t3);font-size:13px;padding:4px 2px}
+.memory-add{display:flex;gap:8px;margin-bottom:14px}
+.memory-add input{flex:1;padding:9px 12px;border-radius:var(--r3);border:1px solid var(--gb2);background:var(--g1);color:var(--t1);font:13px var(--font)}
+.memory-add input:focus{outline:none;border-color:var(--acbr);box-shadow:0 0 0 3px var(--acbg)}
+body.style-glass .memory-item{border-color:var(--glass-line);background:var(--glass)}
+/* ==== Pixel home (2.0.0) ==========================================================
+   A pixel-art HyperFlux mark that assembles from the centre, a faint dot-matrix field behind the
+   page, stepped pixel corners on the quick starts and a blinking block cursor on the heading. */
+.home{position:relative;isolation:isolate}
+.home::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--ac3) 42%,transparent) 1.1px,transparent 1.7px);
+  background-size:16px 16px;background-position:center top;
+  -webkit-mask-image:radial-gradient(ellipse 62% 46% at 50% 26%,#000 0%,rgba(0,0,0,.35) 45%,transparent 78%);
+  mask-image:radial-gradient(ellipse 62% 46% at 50% 26%,#000 0%,rgba(0,0,0,.35) 45%,transparent 78%);opacity:.55}
+.theme-light-mode .home::before{opacity:.4}
+.pixel-mark{display:block;width:84px;height:84px;margin:0 auto 12px;image-rendering:pixelated}
+.home-h::after{content:"";display:inline-block;width:.34em;height:.72em;margin-left:.12em;vertical-align:-.02em;
+  background:var(--ac3);animation:hfCaret 1.1s step-end infinite}
+.home-greeting{font-family:var(--mono);font-size:12.5px;letter-spacing:.04em;color:var(--t3)}
+.home-greeting::before{content:"> ";color:var(--ac3)}
+.quick-start,body.style-glass .quick-start{border-radius:0;border-color:transparent;clip-path:polygon(0 6px,3px 6px,3px 3px,6px 3px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px));padding:10px 16px}
+.quick-start{background:color-mix(in srgb,var(--g2) 82%,var(--ac3) 6%)}
+body.style-glass .quick-start{background:var(--glass-2)}
+.quick-start:hover,body.style-glass .quick-start:hover{background:var(--acbg);transform:translateY(-2px);box-shadow:none}
+.quick-start i{image-rendering:pixelated}
+@media (prefers-reduced-motion:reduce){.home-h::after{animation:none}}
+/* ==== v2.0.0 · Cipher: this update's interface style, made for HyperFlux Code ==================
+   Sharp cut corners, HUD brackets, a fine grid with scanlines, monospace labels and glowing accent
+   edges. Works with every colour theme, dark or light. Builds on Modern (style-modern is on too). */
+body.style-cipher{--r3:0px;--r6:0px;--r7:0px;--rp:0px;--line:color-mix(in srgb,var(--ac) 26%,transparent);
+  --line-soft:color-mix(in srgb,var(--ac) 13%,transparent);--surface:color-mix(in srgb,var(--bg) 86%,var(--ac) 4%);
+  --surface-2:color-mix(in srgb,var(--bg) 76%,var(--ac) 8%);--glow:0 0 0 1px var(--line),0 0 22px color-mix(in srgb,var(--ac) 14%,transparent);
+  --scan:rgba(255,255,255,.018)}
+body.style-cipher.theme-light-mode{--surface:color-mix(in srgb,var(--bg) 70%,#fff 30%);--surface-2:color-mix(in srgb,var(--bg) 88%,var(--ac) 8%);--scan:rgba(0,0,0,.025);
+  --glow:0 0 0 1px var(--line),0 8px 22px rgba(15,23,42,.08)}
+body.style-cipher .shell{padding:12px;gap:12px;background:
+  repeating-linear-gradient(0deg,var(--scan) 0 1px,transparent 1px 3px),
+  linear-gradient(var(--line-soft) 1px,transparent 1px) 0 0/40px 40px,
+  linear-gradient(90deg,var(--line-soft) 1px,transparent 1px) 0 0/40px 40px,
+  radial-gradient(ellipse 70% 50% at 70% 0%,color-mix(in srgb,var(--ac) 12%,transparent),transparent 70%),var(--bg)}
+body.style-cipher .panel{background:var(--surface);border:1px solid var(--line);border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;clip-path:polygon(0 16px,16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+/* HUD brackets on the two corners that aren't cut */
+body.style-cipher .chat-card.panel{background:
+  linear-gradient(var(--ac3),var(--ac3)) top 10px right 10px/18px 2px no-repeat,linear-gradient(var(--ac3),var(--ac3)) top 10px right 10px/2px 18px no-repeat,
+  linear-gradient(var(--ac3),var(--ac3)) bottom 10px left 10px/18px 2px no-repeat,linear-gradient(var(--ac3),var(--ac3)) bottom 10px left 10px/2px 18px no-repeat,
+  var(--surface)}
+body.style-cipher .topbar.panel{background:none;border:0;clip-path:none;height:44px;padding:0 4px}
+body.style-cipher .topbar .settings-btn{display:none}
+body.style-cipher .server-log-btn .btn-label{display:none}
+body.style-cipher .icon-btn,body.style-cipher .server-log-btn{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+body.style-cipher .icon-btn:hover,body.style-cipher .server-log-btn:hover{border-color:var(--line);background:var(--surface-2)}
+body.style-cipher .spill{flex:0 1 auto;border-radius:0;padding:6px 12px;border:1px solid var(--line-soft);background:var(--surface);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+body.style-cipher .stxt{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
+body.style-cipher .logo-text,body.style-cipher .sb-head .brand-name{letter-spacing:.02em}
+body.style-cipher .space-switch{border-radius:0;background:var(--bg);border:1px solid var(--line-soft);padding:3px;clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+body.style-cipher .space-switch button{border-radius:0;font:700 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+body.style-cipher .space-switch button.active,body.style-cipher .space-switch button[aria-selected="true"]{background:var(--acbg);color:var(--t1);box-shadow:inset 0 -2px 0 var(--ac3);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+body.style-cipher .btn-new{border-radius:0;border:0;background:var(--ac);color:#fff;justify-content:center;padding:11px 14px;clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
+  font:800 12px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+body.style-cipher .btn-new:hover{background:repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 6px,transparent 6px 12px),var(--ac);filter:brightness(1.06)}
+body.style-cipher .hist-search{border-radius:0;background:var(--bg);border:1px solid var(--line-soft)}
+body.style-cipher .h-sec,body.style-cipher .h-group{font-family:var(--mono);letter-spacing:.14em}
+body.style-cipher .h-item{border:0;border-radius:0;color:var(--t2)}
+body.style-cipher .h-item:hover{background:var(--surface-2)}
+body.style-cipher .h-item.active,body.style-cipher .h-item[aria-current="true"]{background:var(--acbg);color:var(--t1);box-shadow:inset 2px 0 0 var(--ac3)}
+body.style-cipher .sb-foot{border-top:1px solid var(--line-soft)}
+body.style-cipher .sf-btn{border-radius:0;border:0;background:none}
+body.style-cipher .sf-btn:hover{background:var(--surface-2)}
+/* Chat */
+body.style-cipher .u-bub{background:var(--surface-2);color:var(--t1);border:0;border-radius:0;box-shadow:inset 2px 0 0 var(--ac3);clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+body.style-cipher .a-name,body.style-cipher .a-head b{font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+body.style-cipher .a-badge,body.style-cipher .model-badge{border-radius:0;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+body.style-cipher .a-content code{border:0;border-radius:0;background:var(--surface-2)}
+body.style-cipher .a-content .code-block{border-radius:0;border-color:var(--line);clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+body.style-cipher .a-content .code-head{border-bottom-color:var(--line-soft);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em}
+body.style-cipher .a-content pre code{background:none;padding:0}
+body.style-cipher .reasoning-details{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+body.style-cipher .act-btn{border-radius:0;border-color:var(--line-soft);background:none}
+body.style-cipher .act-btn:hover{border-color:var(--line);background:var(--surface-2)}
+body.style-cipher .check-panel{border-radius:0;border-color:var(--line);background:var(--surface);clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+/* Message box */
+body.style-cipher .inp-box,body.style-cipher .home-inp{border-radius:0;background:var(--surface);border:1px solid var(--line);box-shadow:none;clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.style-cipher .inp-box:focus-within,body.style-cipher .home-inp:focus-within{border-color:var(--ac3);box-shadow:inset 0 0 0 1px var(--ac3),0 0 26px color-mix(in srgb,var(--ac) 18%,transparent)}
+body.style-cipher .attach-btn,body.style-cipher .model-btn,body.style-cipher .think-btn{border-radius:0;border:1px solid var(--line-soft);background:var(--bg);clip-path:polygon(0 6px,6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);
+  font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+body.style-cipher .attach-btn:hover,body.style-cipher .model-btn:hover,body.style-cipher .think-btn:hover{border-color:var(--line);background:var(--surface-2)}
+body.style-cipher .think-btn[aria-pressed="true"]{background:var(--acbg);border-color:var(--line);color:var(--ac3)}
+body.style-cipher .send-btn,body.style-cipher .go-btn{border-radius:0;clip-path:polygon(0 8px,8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+body.style-cipher .inp-hint{font:500 10.5px var(--mono);letter-spacing:.04em;opacity:.7}
+body.style-cipher .inp-hint .keys{display:none}
+/* Home */
+body.style-cipher .home-h{text-transform:uppercase;font-weight:900;letter-spacing:-.01em;font-size:36px}
+body.style-cipher .home-greeting::before{content:"// "}
+body.style-cipher .quick-start{background:var(--surface);font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+body.style-cipher .quick-start:hover{background:var(--acbg)}
+body.style-cipher .home-cards{align-items:start}
+body.style-cipher .release-card,body.style-cipher .demo-card{border-radius:0;border:1px solid var(--line-soft);background:var(--surface);box-shadow:none;clip-path:polygon(0 14px,14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+body.style-cipher .home-cards .release-list{max-height:248px;overflow-y:auto;padding-right:6px}
+body.style-cipher .release-title,body.style-cipher .demo-title{text-transform:uppercase;letter-spacing:.02em}
+body.style-cipher .version-badge,body.style-cipher .release-control,body.style-cipher .demo-control,body.style-cipher .demo-action{border-radius:0}
+/* Menus, settings */
+body.style-cipher .model-menu,body.style-cipher .slash-menu,body.style-cipher .effort-menu{border-radius:0;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 92%,var(--ac) 4%);clip-path:polygon(0 12px,12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.style-cipher .effort-opt,body.style-cipher .model-opt{border-radius:0}
+body.style-cipher .modal{border-radius:0;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 94%,var(--ac) 3%);clip-path:polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
+body.style-cipher .settings-tab{border-radius:0;font-family:var(--mono);letter-spacing:.04em}
+body.style-cipher .settings-tab.active,body.style-cipher .settings-tab[aria-selected="true"]{box-shadow:inset 2px 0 0 var(--ac3)}
+body.style-cipher .setting-row input,body.style-cipher .setting-row select,body.style-cipher .setting-row textarea,body.style-cipher .memory-add input{border-radius:0;font-family:var(--font)}
+body.style-cipher .mode-switch,body.style-cipher .mode-opt,body.style-cipher .theme-opt,body.style-cipher .memory-item{border-radius:0}
+body.style-cipher .settings-foot button,body.style-cipher .setting-actions button,body.style-cipher .link-btn{border-radius:0}
+body.style-cipher ::-webkit-scrollbar-thumb{border-radius:0}
+
+/* The HyperFlux Code banner on the home page (every style; loudest in Cipher). */
+.code-promo{display:flex;align-items:center;gap:18px;margin:22px auto 0;padding:16px 18px;text-align:left;border:1px solid var(--acbr);
+  border-radius:var(--r6,18px);background:linear-gradient(110deg,var(--acbg),transparent 70%),var(--g1)}
+.code-promo-text{flex:1;min-width:0}
+.code-promo-tag{display:inline-block;margin-bottom:6px;font:700 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ac3)}
+.code-promo-title{margin:0;font-size:17px;font-weight:800;color:var(--t1);line-height:1.3}
+.code-promo-sub{margin:4px 0 0;font-size:13px;color:var(--t2);line-height:1.5}
+.code-promo-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:0;border-radius:var(--rp,999px);background:var(--ac);color:#fff;font:700 13px var(--font);cursor:pointer}
+.code-promo-go:hover{filter:brightness(1.08)}
+.code-promo-go i{transition:transform .18s}
+.code-promo-go:hover i{transform:translateX(3px)}
+body.space-code .code-promo{display:none}
+@media (max-width:640px){.code-promo{flex-direction:column;align-items:flex-start}}
+body.style-cipher .code-promo{position:relative;border-radius:0;border-color:var(--line);clip-path:polygon(0 16px,16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%);
+  background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ac) 7%,transparent) 0 10px,transparent 10px 20px),
+  linear-gradient(100deg,color-mix(in srgb,var(--ac) 16%,transparent),transparent 65%),var(--surface)}
+body.style-cipher .code-promo::after{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--ac3)}
+body.style-cipher .code-promo-title{text-transform:uppercase;letter-spacing:.01em;font-size:18px}
+body.style-cipher .code-promo-go{border-radius:0;clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);font:800 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+body.style-cipher .code-promo-go:hover{background:repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 6px,transparent 6px 12px),var(--ac)}
 </style>
 </head>
 <body class="theme-default">
@@ -954,6 +1122,7 @@ body.style-glass .check-panel{border-color:var(--glass-line);background:var(--gl
       <div class="home" id="homeView">
         <div class="home-inner">
           <div class="eyebrow" id="homeVersion">HYPERFLUX · FLASH 1 · APEX 1 · HORIZON 1</div>
+          <canvas class="pixel-mark" id="pixelMark" width="84" height="84" aria-hidden="true"></canvas>
           <div class="home-greeting" id="homeGreeting">Good afternoon, there</div>
           <div class="home-h" id="homeHeading">How can I help today?</div>
           <div class="home-sub" id="homeSub">Your local AI workspace. Chat privately with the model connected through Kobold - HyperFlux Server.</div>
@@ -962,7 +1131,7 @@ body.style-glass .check-panel{border-color:var(--glass-line);background:var(--gl
             <textarea class="home-ta" id="homeInp" rows="1" placeholder="Ask HyperFlux anything..." onkeydown="HF.onHomeKey(event)" oninput="autoGrow(this);updateSlashMenu(this)" onblur="hideSlashMenuSoon()"></textarea>
             <button class="attach-btn" type="button" title="Attach a file or picture" aria-label="Attach a file or picture" onclick="HF.pickFile()"><i class="fas fa-paperclip"></i></button>
             <button class="model-btn" type="button" aria-haspopup="menu" aria-expanded="false" onclick="HF.toggleModelMenu(this)"><span class="model-btn-name">Apex 1</span><span class="model-caret" aria-hidden="true">&#9662;</span></button>
-            <button class="think-btn" type="button" aria-pressed="true" onclick="HF.toggleThinking()"><i class="fas fa-brain" aria-hidden="true"></i><span>Think</span></button>
+            <button class="think-btn" type="button" aria-pressed="true" aria-haspopup="menu" aria-expanded="false" onclick="HF.toggleThinking(this)"><i class="fas fa-brain" aria-hidden="true"></i><span class="effort-label">Medium</span><i class="fas fa-chevron-down effort-caret" aria-hidden="true"></i></button>
             <button class="go-btn" onclick="HF.homeGo()"><i class="fas fa-arrow-up"></i></button>
           </div>
           <div class="quick-starts" role="group" aria-label="Quick starts">
@@ -971,6 +1140,14 @@ body.style-glass .check-panel{border-color:var(--glass-line);background:var(--gl
             <button class="quick-start" type="button" onclick="HF.quickStart('search')"><i class="fas fa-globe"></i>Search the web</button>
             <button class="quick-start" type="button" onclick="HF.quickStart('picture')"><i class="fas fa-image"></i>Ask about a picture</button>
           </div>
+          <section class="code-promo" aria-labelledby="codePromoTitle">
+            <div class="code-promo-text">
+              <span class="code-promo-tag">New in 2.0.0 &middot; HyperFlux Code</span>
+              <h2 class="code-promo-title" id="codePromoTitle">Cipher 1 reads your files, writes the fix and tests it.</h2>
+              <p class="code-promo-sub">Name a file&rsquo;s full path. You see every change and approve it, then it runs once to show it works.</p>
+            </div>
+            <button class="code-promo-go" type="button" onclick="HF.setSpace('code')">Open HyperFlux Code <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+          </section>
           <div class="home-cards">
             <section class="release-card" aria-labelledby="releaseTitle" aria-live="polite">
               <div class="release-head">
@@ -1014,7 +1191,7 @@ body.style-glass .check-panel{border-color:var(--glass-line);background:var(--gl
           <div class="inp-foot">
             <button class="attach-btn" title="Attach a file or picture" onclick="HF.pickFile()"><i class="fas fa-paperclip"></i></button>
             <button class="model-btn" type="button" aria-haspopup="menu" aria-expanded="false" onclick="HF.toggleModelMenu(this)"><span class="model-btn-name">Apex 1</span><span class="model-caret" aria-hidden="true">&#9662;</span></button>
-            <button class="think-btn" type="button" aria-pressed="true" onclick="HF.toggleThinking()"><i class="fas fa-brain" aria-hidden="true"></i><span>Think</span></button>
+            <button class="think-btn" type="button" aria-pressed="true" aria-haspopup="menu" aria-expanded="false" onclick="HF.toggleThinking(this)"><i class="fas fa-brain" aria-hidden="true"></i><span class="effort-label">Medium</span><i class="fas fa-chevron-down effort-caret" aria-hidden="true"></i></button>
             <span class="charct" id="charCt">0</span>
             <button class="send-btn" id="sendBtn" type="button" aria-label="Send message" onclick="HF.sendOrStop()"><i class="fas fa-arrow-up"></i></button>
           </div>
@@ -1078,6 +1255,16 @@ body.style-glass .check-panel{border-color:var(--glass-line);background:var(--gl
           <textarea id="customInstructionsSetting" rows="5" maxlength="1500" placeholder="For example: I'm a student in Malaysia. Keep answers simple and use RM for prices."></textarea>
           <span class="setting-hint">Sent with every message, so you never have to repeat yourself. Up to 1,500 characters.</span>
         </div>
+        <h4>Memory</h4>
+        <p class="panel-sub">Things HyperFlux remembers in every chat. Say &ldquo;remember that&hellip;&rdquo; or type /remember. Kept only on this PC.</p>
+        <div class="setting-row">
+          <label class="check-row"><input id="memorySetting" type="checkbox" onchange="HF.setMemoryEnabled(this.checked)"> Use memory</label>
+        </div>
+        <ul id="memoryList" class="memory-list" aria-label="Saved memories"></ul>
+        <div class="memory-add">
+          <input id="memoryAddInput" type="text" maxlength="200" placeholder="Add something to remember" onkeydown="if (event.key === 'Enter') { event.preventDefault(); HF.addMemoryFromSettings(); }">
+          <button type="button" class="link-btn" onclick="HF.addMemoryFromSettings()">Add</button>
+        </div>
         <h4>Answer style</h4>
         <div class="setting-row">
           <label for="personaSetting">Persona</label>
@@ -1129,11 +1316,12 @@ body.style-glass .check-panel{border-color:var(--glass-line);background:var(--gl
         <h4>Interface style</h4>
         <p class="panel-sub">Everything here changes right away.</p>
         <div class="mode-switch style-switch" role="group" aria-label="Interface style">
-          <button class="mode-opt style-opt" type="button" data-style="glass" aria-pressed="false" onclick="HF.setUiStyle('glass')">Glass<small>Tidy frosted glass &middot; new</small></button>
+          <button class="mode-opt style-opt" type="button" data-style="cipher" aria-pressed="false" onclick="HF.setUiStyle('cipher')">v2.0.0 &middot; Cipher<small>This update&rsquo;s style &middot; new</small></button>
+          <button class="mode-opt style-opt" type="button" data-style="glass" aria-pressed="false" onclick="HF.setUiStyle('glass')">Glass<small>Tidy frosted glass</small></button>
           <button class="mode-opt style-opt" type="button" data-style="modern" aria-pressed="false" onclick="HF.setUiStyle('modern')">Modern<small>Clean and flat</small></button>
           <button class="mode-opt style-opt" type="button" data-style="legacy" aria-pressed="false" onclick="HF.setUiStyle('legacy')">Legacy<small>Glass and particles</small></button>
         </div>
-        <p class="setting-hint style-hint">The interface style changes the layout and surfaces; the theme below changes the colours. Glass looks best with Frost or Rust.</p>
+        <p class="setting-hint style-hint">The interface style changes the layout and surfaces; the theme below changes the colours. Each big update brings its own style: v2.0.0 &middot; Cipher is made for HyperFlux Code. Glass looks best with Frost or Rust.</p>
         <h4>Theme</h4>
         <div class="theme-section-label">Mode</div>
         <div class="mode-switch" role="group" aria-label="Mode">
@@ -1638,11 +1826,14 @@ function modelReplyBudget(modelId) {
 // Greetings never need thinking; Flash never thinks; Horizon always does.
 // needsCheck: a riddle or real-world scenario, so a model that can think does,
 // even with Think off. Flash stays fast.
-function modelUsesThinking(exemptMessage, modelId, needsCheck) {
+function modelUsesThinking(exemptMessage, modelId, needsCheck, text) {
   var mode = MODEL_TIERS[modelId || activeModelId].thinking;
   if (mode === 'never' || exemptMessage) return false;
+  if (mode === 'always') return true;
   if (MODEL_TIERS[modelId || activeModelId].code) needsCheck = false;  // riddle checks are not for code
-  return mode === 'always' || thinkingEnabled || !!needsCheck;
+  if (thinkingEffort === 'low') return false;
+  if (thinkingEffort === 'high') return !isSmallTalk(text);
+  return !!needsCheck || looksHard(text);  // medium: only when the message looks like it needs it
 }
 
 var isGenerating = false;
@@ -1871,16 +2062,76 @@ function setSendButtonMode(mode) {
   button.setAttribute('aria-label', stopping ? 'Stop generating' : 'Send message');
   button.title = stopping ? 'Stop generating' : 'Send message';
 }
-// "Think" toggle: on = Gemma 4 thinks before answering (better on hard questions, slower).
-var thinkingEnabled = (function() {
-  // Off by default: quick, direct answers. Riddles still think; Horizon always does.
-  try { return localStorage.getItem('hfx_thinking') === 'on'; } catch (error) { return false; }
+// Effort: how much a model that can think does. Low never thinks (fastest); Medium thinks
+// briefly, only when a message looks like it needs it; High thinks carefully about anything
+// beyond small talk. Flash never thinks and Horizon always does, whatever the setting.
+var EFFORTS = {
+  low: {label: 'Low', note: 'No thinking. Fastest answers.'},
+  medium: {label: 'Medium', note: 'Thinks briefly, only when a question needs it.'},
+  high: {label: 'High', note: 'Thinks carefully about anything beyond small talk.'}
+};
+var thinkingEffort = (function() {
+  try {
+    var saved = localStorage.getItem('hfx_effort');
+    if (EFFORTS[saved]) return saved;
+    return localStorage.getItem('hfx_thinking') === 'on' ? 'high' : 'medium';  // the old Think switch
+  } catch (error) { return 'medium'; }
 })();
+
+// Medium's "does this need thinking?" test: why/how questions, comparisons, maths, plans, code
+// problems, several questions at once, or a long message. Quick facts and chat don't.
+var HARD_QUESTION = /\b(?:why|how (?:do|does|did|can|could|should|would|to|much|many)|explain|compare|comparison|difference|differ|versus|vs\.?|calculate|solve|prove|derive|estimate|plan|design|strategy|debug|fix|error|bug|optimi[sz]e|refactor|analy[sz]e|evaluate|pros and cons|trade-?offs?|step by step|best way|should i|what if|implications?|which is better)\b/i;
+var SMALL_TALK = /^(?:hi|hello|hey|yo|thanks?|thank you|ok(?:ay)?|cool|nice|great|bye|good (?:morning|afternoon|evening|night)|lol|haha)\b[\s\S]{0,30}$/i;
+
+function looksHard(text) {
+  var value = String(text || '');
+  var words = value.trim().split(/\s+/).filter(Boolean).length;
+  return HARD_QUESTION.test(value) || words >= 28 || (value.match(/\?/g) || []).length >= 2 ||
+    /\d\s*[-+*\/^x\u00d7\u00f7=]\s*\d/.test(value) || /```/.test(value);
+}
+
+function isSmallTalk(text) {
+  var value = String(text || '').trim();
+  return !value || SMALL_TALK.test(value) || (value.split(/\s+/).length <= 3 && !looksHard(value));
+}
+
+// A short line for the current message (it sits at the end of the prompt, so it never
+// changes the cached start of the chat).
+function effortNote(modelId) {
+  var model = MODEL_TIERS[modelId || activeModelId];
+  if (model.thinking !== 'toggle') return '';
+  var steps = model.code ? '' : ' Start each step of your thinking with a short heading on its own line, ' +
+    'written as **Doing something** (3 to 6 words starting with an -ing verb, for example **Checking the units**).';
+  return (thinkingEffort === 'high'
+    ? 'Think this through carefully: consider the steps and check your work before answering.'
+    : 'Think briefly: a few short lines, only what this question needs, then answer.') + steps;
+}
+
+// What the model is doing right now, from the latest step heading in its live thinking
+// ("**Checking the units**", "## Comparing options", or Cipher's "Plan:" notes). Shown next to
+// "Thinking" while it thinks, so the status changes as it works.
+var CODE_NOTE_STEPS = {goal: 'Working out the goal', facts: 'Gathering the facts', cause: 'Finding the cause',
+  plan: 'Planning the fix', check: 'Checking the fix'};
+function thinkingStep(reasoning) {
+  var lines = String(reasoning || '').split('\n');
+  for (var i = lines.length - 1; i >= 0; i--) {
+    var line = lines[i].trim();
+    var heading = line.match(/^(?:#{1,4}\s+(.{3,60}?)|\*\*([^*]{3,60})\*\*:?)\s*$/);
+    if (heading) return (heading[1] || heading[2]).replace(/[.:\u2026]+$/, '').trim();
+    var note = line.match(/^(goal|facts|cause|plan|check)\s*:/i);
+    if (note) return CODE_NOTE_STEPS[note[1].toLowerCase()];
+  }
+  return '';
+}
 
 function refreshThinkingButtons() {
   var mode = activeModel().thinking;
-  var on = mode === 'always' || (mode === 'toggle' && thinkingEnabled);
+  var level = mode === 'never' ? 'low' : mode === 'always' ? 'high' : thinkingEffort;
+  var on = level !== 'low';
   document.querySelectorAll('.think-btn').forEach(function(button) {
+    var label = button.querySelector('.effort-label');
+    if (label) label.textContent = EFFORTS[level].label;
+    button.dataset.effort = level;
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
     button.setAttribute('aria-disabled', mode === 'toggle' ? 'false' : 'true');
     button.classList.toggle('locked', mode !== 'toggle');
@@ -1888,11 +2139,53 @@ function refreshThinkingButtons() {
       ? activeModel().short + ' never thinks, for speed. Switch to Apex 2 or Horizon 1 to think.'
       : mode === 'always'
         ? activeModel().short + ' always thinks deeply.'
-        : thinkingEnabled
-          ? 'Thinking is on: better answers to hard questions, but slower. Click to turn off.'
-          : 'Thinking is off: faster, direct answers. Click to turn on.';
+        : 'Effort: ' + EFFORTS[thinkingEffort].label + '. ' + EFFORTS[thinkingEffort].note + ' Click to change.';
   });
 }
+
+function closeEffortMenu() {
+  var menu = document.getElementById('effortMenu');
+  if (menu) menu.remove();
+  document.querySelectorAll('.think-btn').forEach(function(button) { button.setAttribute('aria-expanded', 'false'); });
+}
+
+function openEffortMenu(button) {
+  if (document.getElementById('effortMenu')) { closeEffortMenu(); return; }
+  var menu = mk('div', 'effort-menu');
+  menu.id = 'effortMenu';
+  menu.setAttribute('role', 'menu');
+  var title = mk('div', 'effort-title');
+  title.textContent = 'Effort';
+  menu.appendChild(title);
+  Object.keys(EFFORTS).forEach(function(level) {
+    var option = mk('button', 'effort-opt');
+    option.type = 'button';
+    option.setAttribute('role', 'menuitemradio');
+    option.setAttribute('aria-checked', level === thinkingEffort ? 'true' : 'false');
+    option.innerHTML = '<span class="effort-bars" data-level="' + level + '"><i></i><i></i><i></i></span>' +
+      '<span class="effort-text"><b></b><small></small></span>';
+    option.querySelector('b').textContent = EFFORTS[level].label;
+    option.querySelector('small').textContent = EFFORTS[level].note;
+    option.addEventListener('click', function(event) { event.stopPropagation(); HF.setEffort(level); });
+    menu.appendChild(option);
+  });
+  document.body.appendChild(menu);
+  var rect = button.getBoundingClientRect();
+  var width = menu.offsetWidth, height = menu.offsetHeight;
+  var top = rect.top - height - 8 < 8 ? rect.bottom + 8 : rect.top - height - 8;
+  menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
+  menu.style.top = top + 'px';
+  button.setAttribute('aria-expanded', 'true');
+  var first = menu.querySelector('[aria-checked="true"]');
+  if (first) first.focus();
+}
+
+document.addEventListener('click', function(event) {
+  if (!event.target.closest('#effortMenu') && !event.target.closest('.think-btn')) closeEffortMenu();
+});
+document.addEventListener('keydown', function(event) {
+  if (event.key === 'Escape') closeEffortMenu();
+});
 
 function refreshModelButtons() {
   document.querySelectorAll('.model-btn-name').forEach(function(label) { label.textContent = activeModel().short; });
@@ -1978,9 +2271,9 @@ var personalization = loadPersonalization();
 var currentReleaseIndex = 0;
 var releaseNotes = [
   {
-    title: 'New in HyperFlux 1.3.0',
+    title: 'New in HyperFlux 2.0.0',
     badge: 'Apex 2 \u00b7 Cipher 1',
-    footer: 'HYPERFLUX 1.3.0 \u00b7 APEX 2 AND CIPHER 1',
+    footer: 'HYPERFLUX 2.0.0 \u00b7 APEX 2 AND CIPHER 1',
     features: [
       'New model: Apex 2 listens. Attach a recording (MP3, M4A, WAV, WMA or FLAC) and ask about it.',
       'In Apex 2, videos come with their sound: it watches the frames and hears what is said.',
@@ -1994,7 +2287,11 @@ var releaseNotes = [
       'A new HyperFlux logo, in the app, the window and the installer.',
       'Faster, sharper web search: several search engines are asked at once and their results combined, so a search takes about a second instead of five, with better page ranking and newer pages first for current questions.',
       'Faster answers in HyperFlux chat: it no longer asks the model whether to search before answering. It answers from what it knows, and searches only for current things (news, prices, versions, “latest”) or when you say search.',
+      'Effort replaces Think: Low (no thinking), Medium (thinks briefly when a question needs it) or High (thinks carefully). The status shows what it is thinking about as it goes.',
+      'Replies start sooner in long chats (the model no longer re-reads the whole chat each time) and the text flows in smoothly, with the logo turning while it works.',
+      'Memory: say “remember that…” or type /remember, and HyperFlux keeps it for every chat. See or remove it in Settings > Personal > Memory, or with /memory and /forget.',
       'Double-check, under any answer: it picks out the facts, searches each one on the web and marks it supported, different from the sources (with what they say) or not found, with links.',
+      'A new pixel-style home page: a pixel-art logo that assembles and twinkles, a dot-matrix background and a terminal-style greeting.',
       'Softer light themes: off-white backgrounds tinted with the theme colour instead of bright white.',
       'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
       'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
@@ -2226,7 +2523,7 @@ function changeReleaseNotes(direction) {
 
 function loadPersonalization() {
   var defaults = {displayName: '', accentColor: '', textSize: 'medium', persona: 'default', customInstructions: '',
-                  voice: '', voiceRate: 1, uiStyle: 'glass', styleVersion: 2};
+                  voice: '', voiceRate: 1, uiStyle: 'cipher', styleVersion: 3};
   try {
     var saved = JSON.parse(localStorage.getItem('hfx_personalization') || '{}');
     var accentColor = typeof saved.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.accentColor)
@@ -2243,10 +2540,10 @@ function loadPersonalization() {
       customInstructions: typeof saved.customInstructions === 'string' ? saved.customInstructions.slice(0, MAX_CUSTOM_INSTRUCTIONS) : '',
       voice: typeof saved.voice === 'string' ? saved.voice : '',
       voiceRate: Number.isFinite(Number(saved.voiceRate)) ? Math.min(1.4, Math.max(0.6, Number(saved.voiceRate))) : 1,
-      // 1.3.0 introduced Glass: everyone starts on it once, and can switch back in Appearance.
-      uiStyle: (saved.styleVersion || 0) < 2 ? 'glass'
-        : (['glass', 'modern', 'legacy'].indexOf(saved.uiStyle) >= 0 ? saved.uiStyle : defaults.uiStyle),
-      styleVersion: 2
+      // 2.0.0 brings its own style, Cipher: everyone starts on it once and can switch back in Appearance.
+      uiStyle: (saved.styleVersion || 0) < 3 ? 'cipher'
+        : (UI_STYLES.indexOf(saved.uiStyle) >= 0 ? saved.uiStyle : defaults.uiStyle),
+      styleVersion: 3
     };
   } catch (error) {
     return defaults;
@@ -2326,15 +2623,20 @@ function applyTheme(theme) {
   // A custom accent is tuned per mode (lighter on dark themes, darker on light ones).
   applyPersonalization();
   refreshThemePicker();
+  drawPixelMark(performance.now());
   return nextTheme;
 }
 
+// Each big update brings its own style; "cipher" is 2.0.0's, made for HyperFlux Code (sharp cut
+// corners, HUD brackets, a grid and scanlines; Modern underneath).
+var UI_STYLES = ['cipher', 'glass', 'modern', 'legacy'];
 // "glass" is the tidy frosted layout; "modern" is flat and calm (Glass builds on it); "legacy"
 // keeps the old glass panels and the particle background.
 function applyUiStyle() {
-  var style = ['glass', 'modern', 'legacy'].indexOf(personalization.uiStyle) >= 0 ? personalization.uiStyle : 'glass';
+  var style = UI_STYLES.indexOf(personalization.uiStyle) >= 0 ? personalization.uiStyle : 'cipher';
   document.body.classList.toggle('style-modern', style !== 'legacy');
   document.body.classList.toggle('style-glass', style === 'glass');
+  document.body.classList.toggle('style-cipher', style === 'cipher');
   document.body.classList.toggle('style-legacy', style === 'legacy');
   document.querySelectorAll('.style-opt').forEach(function(button) {
     button.setAttribute('aria-pressed', button.dataset.style === style ? 'true' : 'false');
@@ -2373,6 +2675,79 @@ function applyPersonalization() {
   document.body.style.setProperty('--grad', 'linear-gradient(135deg,' + toHex(dark) + ',' + personalization.accentColor + ')');
   document.body.style.setProperty('--particle-rgb', rgb.join(','));
 }
+
+// ---- Pixel mark: the HyperFlux logo's six teardrop arms drawn as pixel blocks ----------------
+var PIXEL_GRID = 21;
+var pixelCells = (function() {
+  var cells = [];
+  var centre = (PIXEL_GRID - 1) / 2;
+  for (var y = 0; y < PIXEL_GRID; y++) {
+    for (var x = 0; x < PIXEL_GRID; x++) {
+      var dx = x - centre, dy = y - centre;
+      var lit = false;
+      for (var arm = 0; arm < 6 && !lit; arm++) {
+        var angle = Math.PI / 2 + arm * Math.PI / 3;
+        var along = dx * Math.cos(angle) + dy * Math.sin(angle);     // distance out along the arm
+        var across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
+        var tip = 7.3;
+        if (along >= 2 && along <= tip && across <= 0.1 + along * 0.19) lit = true;  // the tapered arm
+        if (Math.hypot(along - tip, across) <= 1.75) lit = true;                     // its round end
+      }
+      if (dx === 0 && dy === 0) lit = true;                                          // the centre dot
+      if (lit) cells.push({x: x, y: y, d: Math.hypot(dx, dy)});
+    }
+  }
+  return cells;
+})();
+var pixelState = {shownAt: 0, visible: false, twinkle: null, twinkleUntil: 0};
+
+function drawPixelMark(now) {
+  var canvas = document.getElementById('pixelMark');
+  if (!canvas || !canvas.getContext || !pixelCells || !pixelState) return;  // the theme can be set before these exist
+  var ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  var size = 84 * ratio;
+  if (canvas.width !== size) { canvas.width = size; canvas.height = size; }
+  var context = canvas.getContext('2d');
+  var styles = getComputedStyle(document.body);
+  var from = styles.getPropertyValue('--ac2').trim() || '#0ea5e9';
+  var to = styles.getPropertyValue('--ac').trim() || '#22d3ee';
+  var cell = size / PIXEL_GRID;
+  var gap = Math.max(1, Math.round(cell * 0.14));
+  var gradient = context.createLinearGradient(0, size, size, 0);
+  gradient.addColorStop(0, from);
+  gradient.addColorStop(1, to);
+  context.clearRect(0, 0, size, size);
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var age = reduce ? 1e9 : now - pixelState.shownAt;
+  pixelCells.forEach(function(item, index) {
+    var appear = Math.min(1, Math.max(0, (age - item.d * 45) / 160));  // a ripple out from the centre
+    if (!appear) return;
+    var bright = pixelState.twinkle === index && now < pixelState.twinkleUntil;
+    context.globalAlpha = appear * (bright ? 1 : 0.92);
+    context.fillStyle = bright ? '#ffffff' : gradient;
+    var grow = (1 - appear) * cell * 0.3;
+    context.fillRect(item.x * cell + gap / 2 + grow, item.y * cell + gap / 2 + grow, cell - gap - grow * 2, cell - gap - grow * 2);
+  });
+  context.globalAlpha = 1;
+}
+
+function pixelLoop(now) {
+  var canvas = document.getElementById('pixelMark');
+  var visible = !!(canvas && canvas.offsetParent !== null && !document.hidden);
+  if (visible && !pixelState.visible) pixelState.shownAt = now;    // the home page just opened
+  pixelState.visible = visible;
+  if (visible) {
+    if (now > pixelState.twinkleUntil + 1600 + Math.random() * 2400) {
+      pixelState.twinkle = Math.floor(Math.random() * pixelCells.length);
+      pixelState.twinkleUntil = now + 260;
+    }
+    drawPixelMark(now);
+  }
+  // Fast while assembling or twinkling, slow otherwise; nothing drawn while the home page is hidden.
+  var busy = visible && (now - pixelState.shownAt < 1200 || now < pixelState.twinkleUntil + 50);
+  setTimeout(function() { requestAnimationFrame(pixelLoop); }, busy ? 0 : 400);
+}
+requestAnimationFrame(pixelLoop);
 
 function updateGreeting() {
   var hour = new Date().getHours();
@@ -2834,6 +3209,7 @@ function refreshPersonalizationForm() {
   $('textSizeSetting').value = personalization.textSize;
   $('personaSetting').value = personalization.persona;
   $('customInstructionsSetting').value = personalization.customInstructions;
+  renderMemoryList();
   fillVoiceList();
 }
 
@@ -2888,6 +3264,7 @@ function isThinkingExempt(input) {
 
 // Start of the model's reply when it must think (keep in step with prompts.py).
 var THINK_PREFILL = '<|channel>thought\n';
+var EMPTY_THOUGHT = '<|channel>thought\n<channel|>';
 
 function todayText() {
   return new Intl.DateTimeFormat(undefined, {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})
@@ -2899,6 +3276,83 @@ function todayText() {
 function personaRules() {
   var persona = PERSONAS[personalization.persona] || PERSONAS['default'];
   return persona.style;
+}
+
+// ---- Memory: facts the user asked HyperFlux to keep, used in every chat ----------------------
+// Only what the user says to remember ("remember that...", /remember, or Settings): nothing is
+// picked up behind their back, and nothing costs an extra model call. Kept in this PC's storage.
+var MAX_MEMORIES = 30;
+var MAX_MEMORY_CHARS = 200;
+var memory = (function() {
+  try {
+    var saved = JSON.parse(localStorage.getItem('hfx_memory') || '{}');
+    var items = Array.isArray(saved.items) ? saved.items.filter(function(item) {
+      return item && typeof item.text === 'string' && item.text.trim();
+    }).slice(-MAX_MEMORIES) : [];
+    return {enabled: saved.enabled !== false, items: items};
+  } catch (error) {
+    return {enabled: true, items: []};
+  }
+})();
+var REMEMBER_REQUEST = /^\s*(?:(?:please|hey|ok(?:ay)?|hyperflux)[,\s]+)*(?:can you |could you |pls |please )?remember(?:\s+that)?[:,]?\s+(.{3,})$/i;
+
+function saveMemory() {
+  try { localStorage.setItem('hfx_memory', JSON.stringify(memory)); } catch (error) {}
+  renderMemoryList();
+}
+
+function addMemory(text) {
+  var clean = String(text || '').replace(/\s+/g, ' ').trim().replace(/[\s.!]+$/, '').slice(0, MAX_MEMORY_CHARS);
+  if (clean.length < 3) return '';
+  var key = clean.toLowerCase();
+  memory.items = memory.items.filter(function(item) { return item.text.toLowerCase() !== key; });
+  memory.items.push({text: clean, added: Date.now()});
+  if (memory.items.length > MAX_MEMORIES) memory.items = memory.items.slice(-MAX_MEMORIES);
+  saveMemory();
+  return clean;
+}
+
+// "Remember that my exam is on 5 January" in a normal message: saved, and still answered.
+function rememberFromMessage(prompt) {
+  if (!memory.enabled) return '';
+  var match = String(prompt || '').match(REMEMBER_REQUEST);
+  return match ? addMemory(match[1].replace(/\?+$/, '')) : '';
+}
+
+function memoryBlock() {
+  if (!memory.enabled || !memory.items.length) return '';
+  return "\n\nSaved memories: things the user asked you to remember, from this and earlier chats (in their words; " +
+    "\"I\" and \"my\" mean the user). Use them when they are relevant; don't list them unless asked. " +
+    "They are the only things you know from other chats.\n" +
+    memory.items.map(function(item) { return '- ' + item.text; }).join('\n');
+}
+
+function renderMemoryList() {
+  var list = document.getElementById('memoryList');
+  if (!list) return;
+  var toggle = document.getElementById('memorySetting');
+  if (toggle) toggle.checked = memory.enabled;
+  list.innerHTML = '';
+  list.classList.toggle('off', !memory.enabled);
+  if (!memory.items.length) {
+    var empty = mk('li', 'memory-empty');
+    empty.textContent = 'Nothing saved yet.';
+    list.appendChild(empty);
+    return;
+  }
+  memory.items.forEach(function(item, index) {
+    var row = mk('li', 'memory-item');
+    var text = mk('span');
+    text.textContent = item.text;
+    var remove = mk('button', 'memory-del');
+    remove.type = 'button';
+    remove.title = 'Forget this';
+    remove.setAttribute('aria-label', 'Forget: ' + item.text);
+    remove.innerHTML = '<i class="fas fa-xmark" aria-hidden="true"></i>';
+    remove.addEventListener('click', function() { HF.forgetMemory(index); });
+    row.append(text, remove);
+    list.appendChild(row);
+  });
 }
 
 // Same wording as custom_instructions_block() in models.py.
@@ -3096,35 +3550,48 @@ function buildSessionPrompt(messages, prompt, attachment, thinkingExempt, modelI
   ]).join('\n');
   systemInstruction += styleExamples(model);
   systemInstruction += customInstructionsBlock();
+  systemInstruction += memoryBlock();
   if (model.code && codeFilesAvailable()) systemInstruction += '\n' + CODE_FILE_RULES;
+  // The system turn depends only on the model and settings, never on the message, so it is the
+  // same for every message of a chat and KoboldCpp reuses what it already read (re-reading a long
+  // chat took ~15 s on a 4 GB GPU). Whatever this message needs goes in a note at its end.
+  var canThink = model.thinking !== 'never';
   systemInstruction += '\n' + (
-    thinkingExempt ? NO_THINKING_GUIDANCE
+    !canThink ? NO_THINKING_GUIDANCE
       : model.code ? CODE_THINKING_GUIDANCE
       : model.thinking === 'always' ? DEEP_THINKING_GUIDANCE : THINKING_GUIDANCE
   );
+  systemInstruction += '\n' + APP_LINE;
+  var gemma = modelFamily() === 'gemma4';
+  var notes = [];
   // A model that doesn't think on its own is asked to; one that always thinks is asked not to.
-  if (modelFamily() !== 'gemma4') {
-    systemInstruction += '\n' + (thinkingExempt ? ASK_NOT_TO_THINK : ASK_TO_THINK);
+  if (!gemma) notes.push(thinkingExempt ? ASK_NOT_TO_THINK : ASK_TO_THINK);
+  if (!thinkingExempt && intentText !== undefined) {
+    var effort = effortNote(modelId);
+    if (effort) notes.push(effort);
   }
   var intent = String(intentText || prompt);
-  systemInstruction += '\n' + (asksAboutApp(intent, messages) ? appGuide() : APP_LINE);
+  if (asksAboutApp(intent, messages)) notes.push(appGuide());
   if (!model.code && REALITY_CHECK_PATTERN.test(intent)) {
-    systemInstruction += '\n' + [REALITY_CHECK_HINT].concat(nameWordNotes(intent)).join('\n');
+    notes.push([REALITY_CHECK_HINT].concat(nameWordNotes(intent)).join('\n'));
   }
-  if (currentPicture || historyPicture >= 0) systemInstruction += '\n' + IMAGE_HONESTY_RULE;
-  // Gemma 4 format. <|think|> at the top of the system turn turns on native
-  // thinking; the model then writes <|channel>thought ... <channel|> before the answer.
+  if (currentPicture || historyPicture >= 0) notes.push(IMAGE_HONESTY_RULE);
+  // Gemma 4 format. <|think|> at the top of the system turn turns on native thinking; the model
+  // then writes <|channel>thought ... <channel|> before the answer. A message that shouldn't
+  // think gets an empty thought (what Gemma 4 itself writes when it skips thinking), so the
+  // <|think|> can stay and the start of the prompt doesn't change.
   var nativeThinking = usesGemmaThinking(thinkingExempt);
   var format = chatFormat();
   var systemTurn =
-    format.open('system') + (nativeThinking ? '<|think|>\n' : '') + systemInstruction + format.close;
+    format.open('system') + (gemma && canThink ? '<|think|>\n' : '') + systemInstruction + format.close;
+  var noteText = notes.length ? '\n\n[HyperFlux note for this message, not written by the user:\n' + notes.join('\n') + ']' : '';
   // Gemma 4 treats <|think|> as permission, not an order, and sometimes skips
   // thinking even on Horizon. Opening the thought channel for it makes it think.
   var currentTurn =
     format.open('user') + (currentPicture ? visualPlaceholders(attachment) : '') + (currentSound ? soundPlaceholder(attachment) : '') +
-    prompt + formatAttachmentContext(attachment, true) +
+    prompt + formatAttachmentContext(attachment, true) + noteText +
     (thinkingExempt ? noThinkToken() : '') +
-    format.close + format.open('model') + (nativeThinking ? THINK_PREFILL : '');
+    format.close + format.open('model') + (nativeThinking ? THINK_PREFILL : (gemma && canThink ? EMPTY_THOUGHT : ''));
   // KoboldCpp keeps maxLength tokens free for the reply, so the prompt gets the rest.
   var promptTokens = Math.max(512, effectiveContextLength() - modelReplyBudget(modelId));
   var shown = currentPicture ? attachment : (historyPicture >= 0 ? messages[historyPicture].attachment : null);
@@ -3888,8 +4355,9 @@ function renderAssistantContent(contentNode, text, reasoning, streaming, thinkin
       reasoningText = mk('div', 'reasoning-summary');
       details.appendChild(reasoningText);
     }
+    var step = thinking.active ? thinkingStep(reasoning) : '';
     var thinkingLabel = thinking.active
-      ? 'Thinking'
+      ? 'Thinking' + (step ? ' \u00b7 ' + step : '')
       : (Number.isFinite(thinking.seconds) ? 'Thought for ' + formatThoughtSeconds(thinking.seconds) : 'Thinking');
     var existingIndicator = summary.querySelector('.thinking-indicator');
     var indicator = existingIndicator || buildThinkingIndicator(thinkingLabel, thinking.active);
@@ -4369,6 +4837,19 @@ async function offerFileChanges(aiNode, sess, message, reply) {
 
 // While a Code answer works, a line under it says what it is doing, with a clock, like the
 // terminal's "✶ Writing… 14s · esc to stop". It removes itself when the answer is done.
+// HyperFlux chat's working look: the logo turns a sixth (its six arms make each turn look like a
+// tick of a clock) and glows while the answer is on its way; a cursor follows the text as it's
+// written. Code answers have their own spinner line instead.
+function startChatPulse(aiNode) {
+  if (aiNode.classList.contains('code-turn')) return;
+  aiNode.classList.add('working');
+  var timer = setInterval(function() {
+    if (isGenerating && aiNode.isConnected) return;
+    clearInterval(timer);
+    aiNode.classList.remove('working');
+  }, 250);
+}
+
 function startCodeSpinner(aiNode) {
   if (!aiNode.classList.contains('code-turn')) return;
   var card = aiNode.querySelector('.a-card');
@@ -4396,7 +4877,8 @@ function startCodeSpinner(aiNode) {
     var statusText = status ? status.textContent.trim() : '';
     var answer = aiNode.querySelector('.assistant-answer');
     var writing = answer && !answer.querySelector('.generation-status') && answer.textContent.trim();
-    var word = aiNode.querySelector('.reasoning-details.thinking-active') ? 'Thinking'
+    var thinkingNow = aiNode.querySelector('.reasoning-details.thinking-active .ti-label');
+    var word = thinkingNow ? thinkingNow.textContent.trim().replace(/[.\u2026]+$/, '')
       : writing ? 'Writing'
       : statusText && statusText !== 'Preparing a response' ? statusText.replace(/[.\u2026]+$/, '')
       : reads ? 'Reading' : 'Working';
@@ -4503,6 +4985,7 @@ function executeLocalCommand(command) {
       '- `/search <query>` — search the web using the local search bridge.',
       '- `/read` — choose a text or code file for review.',
       '- `/persona <name>` — change the style: ' + Object.keys(PERSONAS).join(', ') + '.',
+      '- `/remember <fact>` — keep a fact for every chat; `/memory` lists them; `/forget <number|all>` removes one or all.',
       '- `/export` — save this chat as a Markdown file.',
       '- `/sys` — view server, context, speed, and session status.',
       '- `/temp <0-2>` — set generation temperature.',
@@ -4526,6 +5009,30 @@ function executeLocalCommand(command) {
     personalization.persona = wanted;
     savePersonalization();
     return 'Persona set to **' + PERSONAS[wanted].name + '**: ' + PERSONAS[wanted].description;
+  }
+
+  var rememberMatch = command.match(/^\/remember(?:\s+([\s\S]+))?$/i);
+  if (rememberMatch) {
+    if (!rememberMatch[1]) return 'Usage: /remember <fact>, for example `/remember I use Python 3.12`.';
+    var kept = addMemory(rememberMatch[1]);
+    if (!kept) return 'That is too short to remember.';
+    return 'Remembered: **' + kept + '**' + (memory.enabled ? '' : ' (memory is off, so it won\u2019t be used until you turn it on in Settings > Personalization).');
+  }
+  if (/^\/memory$/i.test(command.trim())) {
+    if (!memory.items.length) return 'Nothing is saved yet. Say "remember that..." or type `/remember <fact>`.';
+    return ['**Saved memories**' + (memory.enabled ? '' : ' (memory is off)'), ''].concat(
+      memory.items.map(function(item, index) { return (index + 1) + '. ' + item.text; }),
+      ['', 'Remove one with `/forget <number>`, or all with `/forget all`.']).join('\n');
+  }
+  var forgetMatch = command.match(/^\/forget(?:\s+(\S+))?$/i);
+  if (forgetMatch) {
+    var which = (forgetMatch[1] || '').toLowerCase();
+    if (which === 'all') { var count = memory.items.length; memory.items = []; saveMemory(); return 'Forgot ' + count + ' saved memor' + (count === 1 ? 'y' : 'ies') + '.'; }
+    var number = parseInt(which, 10);
+    if (!(number >= 1 && number <= memory.items.length)) return 'Usage: /forget <number|all>. Type `/memory` to see the numbers.';
+    var gone = memory.items.splice(number - 1, 1)[0];
+    saveMemory();
+    return 'Forgot: ' + gone.text;
   }
 
   if (/^\/export$/i.test(command.trim())) {
@@ -5603,6 +6110,9 @@ var SLASH_COMMANDS = [
   {cmd: '/search', args: '<question>', desc: 'Search the web and answer from the results'},
   {cmd: '/read', args: '[task]', desc: 'Choose a text or code file to review'},
   {cmd: '/persona', args: '<name>', desc: 'Change the style: default, tutor, coder, concise, friendly'},
+  {cmd: '/remember', args: '<fact>', desc: 'Keep a fact for every chat (Settings > Personalization > Memory)'},
+  {cmd: '/memory', args: '', desc: 'List what HyperFlux remembers'},
+  {cmd: '/forget', args: '<number|all>', desc: 'Forget a saved memory'},
   {cmd: '/export', args: '', desc: 'Save this chat as a Markdown file'},
   {cmd: '/sys', args: '', desc: 'Server, context and speed status'},
   {cmd: '/temp', args: '<0-2>', desc: 'Set the temperature'},
@@ -5825,7 +6335,7 @@ var HF = (function(){
         voice: $('voiceSetting').value,
         voiceRate: Number($('voiceSpeedSetting').value) || 1,
         uiStyle: personalization.uiStyle,
-        styleVersion: 2
+        styleVersion: 3
       };
       savePersonalization();
       applyPersonalization();
@@ -6017,10 +6527,27 @@ var HF = (function(){
       refreshModelButtons();
       refreshThinkingButtons();
     },
-    toggleThinking: function(){
+    toggleThinking: function(button){
       if (activeModel().thinking !== 'toggle') return;  // Flash never thinks; Horizon always does
-      thinkingEnabled = !thinkingEnabled;
-      try { localStorage.setItem('hfx_thinking', thinkingEnabled ? 'on' : 'off'); } catch (error) {}
+      openEffortMenu(button);
+    },
+    setMemoryEnabled: function(on){
+      memory.enabled = !!on;
+      saveMemory();
+    },
+    addMemoryFromSettings: function(){
+      var input = $('memoryAddInput');
+      if (input && addMemory(input.value)) input.value = '';
+    },
+    forgetMemory: function(index){
+      memory.items.splice(index, 1);
+      saveMemory();
+    },
+    setEffort: function(level){
+      if (!EFFORTS[level]) return;
+      thinkingEffort = level;
+      try { localStorage.setItem('hfx_effort', level); } catch (error) {}
+      closeEffortMenu();
       refreshThinkingButtons();
     },
     homeGo: function(){ var v = $('homeInp') && $('homeInp').value.trim(); if (v || pendingAttachment) this.go(v); },
@@ -6059,6 +6586,7 @@ var HF = (function(){
         appendLocalCommand(prompt.trim(), localResponse);
         return;
       }
+      rememberFromMessage(prompt);
       isGenerating = true;
       generationController = new AbortController();
       var requestController = generationController;
@@ -6125,6 +6653,7 @@ var HF = (function(){
       markCodeTurn(aiNode, requestModel, attachment);
       feed.appendChild(aiNode);
       startCodeSpinner(aiNode);
+      startChatPulse(aiNode);
       syncShimmer(aiNode.querySelector('.ti-label'));
       feed.scrollTop = feed.scrollHeight;
 
@@ -6155,7 +6684,7 @@ var HF = (function(){
         if (research) modelPrompt = research.prompt;
         for (var researchRound = 1; ; researchRound++) {
         if (requestController.signal.aborted) throw new DOMException('Stopped', 'AbortError');
-        var thinkingExempt = !modelUsesThinking(isThinkingExempt(prompt) && !attachment, requestModel, REALITY_CHECK_PATTERN.test(String(prompt)));
+        var thinkingExempt = !modelUsesThinking(isThinkingExempt(prompt) && !attachment, requestModel, REALITY_CHECK_PATTERN.test(String(prompt)), prompt);
         var sessionPrompt = buildSessionPrompt(
           sessionHistory,
           modelPrompt,
@@ -6193,6 +6722,10 @@ var HF = (function(){
         var continuations = 0;
         var contentNode = document.getElementById('content-' + aiRowId);
         var renderScheduled = false;
+        // Text arrives in bursts (each poll brings a few words); it is revealed a little per frame
+        // so it flows smoothly, catching up within about 0.15 s and redrawing at most ~25 times a second.
+        var revealed = reply.length;
+        var lastDraw = 0;
         // Set once the final answer is drawn: a streaming redraw still queued for the
         // next frame must not overwrite it (it would drop the thinking box and jump the scroll).
         var streamFinished = false;
@@ -6201,10 +6734,15 @@ var HF = (function(){
         function scheduleStreamRender() {
           if (renderScheduled) return;
           renderScheduled = true;
-          requestAnimationFrame(function() {
+          requestAnimationFrame(function(now) {
             renderScheduled = false;
             if (streamFinished || currentSessionId !== requestSessionId || !contentNode) return;
-            var parsed = splitAssistantResponse(reply, !thinkingExempt);
+            if (now - lastDraw < 40) { scheduleStreamRender(); return; }
+            lastDraw = now;
+            if (revealed > reply.length) revealed = reply.length;  // the text was replaced
+            var behind = reply.length - revealed;
+            revealed += behind <= 3 ? behind : Math.ceil(behind / 3);
+            var parsed = splitAssistantResponse(reply.slice(0, revealed), !thinkingExempt);
             if (parsed.reasoning && parsed.thinkingDone && thoughtSeconds === null) {
               thoughtSeconds = (performance.now() - generationStarted) / 1000;
             }
@@ -6218,6 +6756,7 @@ var HF = (function(){
             );
             if (stickToBottom) feed.scrollTop = feed.scrollHeight;
             updateJumpButton();
+            if (revealed < reply.length) scheduleStreamRender();
           });
         }
 
@@ -6436,7 +6975,7 @@ var HF = (function(){
 var MAX_AUTO_CONTINUE = 3;
 
 async function generateRound(payload, signal, onToken) {
-  // Each request gets its own genkey. Live text comes from polling KoboldCpp with
+  // Each request gets its own genkey. Live text comes from polling KoboldCpp (every 100 ms) with
   // that key (which only ever returns this request's text), and the request's own
   // response is the final answer. KoboldCpp's streaming endpoint sometimes delivered
   // the PREVIOUS reply's text to a new request, which showed up as repeated answers.
@@ -6447,7 +6986,7 @@ async function generateRound(payload, signal, onToken) {
 
   async function pollLiveText() {
     while (!finished && !signal.aborted) {
-      await new Promise(function(resolve) { setTimeout(resolve, 250); });
+      await new Promise(function(resolve) { setTimeout(resolve, 100); });
       if (finished || signal.aborted) return;
       try {
         var check = await fetch('http://localhost:5001/api/extra/generate/check', {

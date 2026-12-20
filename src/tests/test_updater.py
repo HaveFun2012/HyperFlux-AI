@@ -79,7 +79,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertTrue(updater.should_prompt("1.2.0"))
         updater.mark_prompted("1.2.0")
         self.assertFalse(updater.should_prompt("1.2.0"))
-        self.assertTrue(updater.should_prompt("1.3.0"))
+        self.assertTrue(updater.should_prompt("2.1.0"))
 
     def test_notes_without_a_whats_new_section_are_used_whole(self):
         self.assertEqual(updater.whats_new("Just a fix."), "Just a fix.")
@@ -163,7 +163,7 @@ class UpdaterTests(unittest.TestCase):
         updater.skip_version("1.2.0")
         self.assertIsNone(self._check(_Response(payload=_release())))
         self.assertIsNotNone(self._check(_Response(payload=_release()), ignore_skipped=True))
-        self.assertIsNotNone(self._check(_Response(payload=_release(tag="v1.3.0"))))
+        self.assertIsNotNone(self._check(_Response(payload=_release(tag="v2.1.0"))))
 
     def test_checks_at_most_once_a_day(self):
         self.assertTrue(updater.check_is_due())
