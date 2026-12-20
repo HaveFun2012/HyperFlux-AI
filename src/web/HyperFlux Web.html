@@ -291,6 +291,8 @@ body{font-family:var(--font);font-size:14px;line-height:1.6;color:var(--t1);back
 .release-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;color:var(--t2);font-size:11.5px}
 .release-list li{display:flex;align-items:flex-start;gap:8px;line-height:1.5}
 .release-list i{color:var(--ac3);font-size:10px;margin-top:4px}
+.release-list li.release-group{grid-column:1/-1;margin-top:6px;padding-bottom:4px;border-bottom:1px solid var(--gb2);color:var(--t1);font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.release-list li.release-group:first-child{margin-top:0}
 .release-card.release-switching .release-head{animation:releaseFade .24s ease both}
 .release-card.release-switching .release-list li{animation:releaseFade .3s ease both}
 .release-card.release-switching .release-list li:nth-child(2n){animation-delay:.035s}
@@ -2268,41 +2270,30 @@ var releaseNotes = [
     badge: 'Apex 2 \u00b7 Cipher 1',
     footer: 'HYPERFLUX 2.0.0 \u00b7 APEX 2 AND CIPHER 1',
     features: [
-      'New model: Apex 2 listens. Attach a recording (MP3, M4A, WAV, WMA or FLAC) and ask about it.',
-      'In Apex 2, videos come with their sound: it watches the frames and hears what is said.',
-      'It uses Gemma 4\u2019s own audio reader, in the same file as image input, so there is nothing new to download.',
-      'Recordings are cut to their first 2 minutes, and their sound isn\u2019t kept after HyperFlux closes.',
-      'HyperFlux and HyperFlux Code: switch at the top of the sidebar. Code uses only Cipher 1 and keeps its own chats.',
-      'HyperFlux Code reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
-      'Run a .py or .js file from a Code chat with the Run button (/run in the terminal): output in the chat, stopped after 15 s, and Ask Cipher 1 to fix if it fails.',
-      'After you approve a change to a .py or .js file, HyperFlux Code tests it once and shows the real output. Code written as a plain code block (the whole file, or Python functions) can be applied too, and HyperFlux says when there is nothing to change.',
-      'This update\u2019s home page look, v2.0.0 \u00b7 Cipher, made for HyperFlux Code: cut corners, HUD brackets, a faint grid and accent edges, on the home page only. Switch it in Settings > Appearance > Home page.',
-      'A banner on the home page for HyperFlux Code: what Cipher 1 does and a button that opens it.',
-      'Also new: Glass, a tidier frosted-glass style, and two new themes, Frost and Rust.',
-      'A new HyperFlux logo, in the app, the window and the installer.',
-      'Faster, sharper web search: several search engines are asked at once and their results combined, so a search takes about a second instead of five, with better page ranking and newer pages first for current questions.',
-      'Faster answers in HyperFlux chat: it no longer asks the model whether to search before answering. It answers from what it knows, and searches only for current things (news, prices, versions, “latest”) or when you say search.',
-      'Effort replaces Think: Low (no thinking), Medium (thinks briefly, a few short steps, when a question needs it) or High (thinks carefully). One line shows what it is thinking about; the thinking itself stays folded unless you open it.',
-      'Replies start sooner in long chats (the model no longer re-reads the whole chat each time) and the text flows in smoothly, with the logo turning while it works.',
-      'Memory: say “remember that…” or type /remember, and HyperFlux keeps it for every chat. See or remove it in Settings > Personal > Memory, or with /memory and /forget.',
-      'Smarter chat memory: a long recording or picture no longer pushes the chat out, the last exchange is always kept, and older messages in a long chat are kept as a short summary.',
-      'The HyperFlux logo shows each step in HyperFlux chat with a ring of light: a slow arc and a scanning glow while it reads your message, a fast radar sweep while it searches, an arc that jumps as the logo turns like a page while it reads results, a two-colour ring while it thinks, and a soft halo while it writes.',
-      'Double-check, under any answer: it picks out the facts, searches each one on the web and marks it supported, different from the sources (with what they say) or not found, with links.',
-      'A new pixel-style home page: a pixel-art logo that assembles and twinkles, a dot-matrix background and a terminal-style greeting.',
-      'Softer light themes: off-white backgrounds tinted with the theme colour instead of bright white.',
-      'New model: Cipher 1, made for code. It leads with working code, names the cause of a bug, and points out edge cases and security problems.',
-      'Old models: Apex 1, which Apex 2 replaces, now sits under Old models at the bottom of the model menu. It still works.',
-      'Auto: picks Flash 1, Apex 2 or Horizon 1 for each message, and each answer shows which it used.',
-      'Cipher 1 answers look like a coding tool: your message in a plain box, then the file it read, its thinking and the answer as steps on a line.',
-      'Shorter model menu: HyperFlux models on the left, the model files on this PC on the right.',
-      'While a HyperFlux Code answer works, a line under it shows a growing, bobbing star, what it is doing (Reading, Thinking, Writing) and a clock.',
-      'Cipher 1 answers like a terminal coding assistant: the result in one line, the whole changed code, a few bullets and the command to check it. Its thinking is short working notes: goal, facts, cause, plan, check.',
-      'The terminal app is now a code helper: it starts in Cipher 1 and adds /review, /explain, /fix and /tests for a file you name.',
-      'The terminal can fix a file, only with your OK: it shows the change, what it is for and a reminder to check it, and changes the file only if you press y. /undo puts it back.',
-      'The terminal reads full paths you type, can create a new file you name (after y), and Tab keeps Windows backslashes (C:\\Users\\).',
-      'The terminal redraws the chat to fit when you resize the window or go full screen, file paths with spaces work without quotes, and a newly read file isn\u2019t mixed up with earlier ones.',
-      'Long terminal answers show their latest lines and a \u201cWriting\u2026\u201d timer while they\u2019re written, then the whole answer; answers about a file no longer copy the file back.',
-      'Pasting code into the terminal keeps its lines instead of sending at the first one; Shift+Enter starts a new line.'
+      '# New models',
+      'Apex 2 listens: attach a recording (MP3, M4A, WAV, WMA or FLAC) and ask about it, and videos come with their sound. It uses Gemma 4\u2019s own audio reader, so there is nothing new to download. Recordings are cut to 2 minutes and their sound isn\u2019t kept after HyperFlux closes.',
+      'Cipher 1, made for code: the result in one line, the whole changed code, a few bullets and the command to check it. It names the cause of a bug and points out edge cases and security problems.',
+      'Auto picks Flash 1, Apex 2 or Horizon 1 for each message and shows which it used. Apex 1 moves to Old models and still works.',
+      '# HyperFlux Code',
+      'A space of its own, switched at the top of the sidebar, with its own chats and Cipher 1. Answers look like a coding tool, with a bobbing star, what it is doing and a clock while it works.',
+      'Reads a file when you name its full path, and changes or creates it only when you click Change or Create. Undo puts it back.',
+      'Run a .py or .js file with the Run button: the output shows in the chat, it stops after 15 s, and Ask Cipher 1 to fix sends back an error. After you approve a change, it is tested once with the real output shown.',
+      '# Chat',
+      'Effort replaces Think: Low (no thinking), Medium (a few short steps, only when needed) or High (thinks carefully). The thinking stays folded; one line says what it is doing.',
+      'Faster: it answers from what it knows and searches only for current things or when you ask, replies start sooner in long chats, and the text flows in smoothly.',
+      'Smarter chat memory: a recording or picture no longer pushes the chat out, the last exchange is always kept, and older messages are kept as a short summary.',
+      'Memory: say \u201cremember that\u2026\u201d or type /remember, and HyperFlux keeps it for every chat. Manage it in Settings > Personal > Memory, or with /memory and /forget.',
+      'Double-check under any answer: each fact is searched on the web and marked supported, different (with what the sources say) or not found, with links.',
+      'Faster, sharper web search: several engines at once, about a second per search, with better ranking and newer pages first for current questions.',
+      '# Look',
+      'The logo shows each step with a ring of light: reading, searching (a radar sweep), reading pages, thinking and writing each have their own.',
+      'A new pixel-style home page with a banner for HyperFlux Code, and this update\u2019s look, v2.0.0 \u00b7 Cipher (Settings > Appearance > Home page).',
+      'Glass, a tidier frosted-glass style, two new themes (Frost and Rust), softer light themes and a new HyperFlux logo.',
+      'A shorter model menu: HyperFlux models on the left, model files on the right.',
+      '# Terminal',
+      'Now a code helper: it starts in Cipher 1 and adds /review, /explain, /fix and /tests for a file you name.',
+      'Fixes or creates a file only when you press y, showing the change, what it is for and a reminder to check it. /undo puts it back.',
+      'Reads full paths (spaces work without quotes), keeps Windows backslashes, redraws to fit when resized, keeps pasted code\u2019s lines (Shift+Enter for a new line) and shows a \u201cWriting\u2026\u201d timer for long answers.'
     ]
   },
   {
@@ -2500,6 +2491,12 @@ function renderReleaseNotes(animate) {
   list.replaceChildren();
   noteSet.features.forEach(function(feature) {
     var item = document.createElement('li');
+    if (feature.indexOf('# ') === 0) {
+      item.className = 'release-group';
+      item.textContent = feature.slice(2);
+      list.appendChild(item);
+      return;
+    }
     var icon = document.createElement('i');
     icon.className = 'fas fa-check';
     icon.setAttribute('aria-hidden', 'true');
@@ -3518,7 +3515,7 @@ function appGuide() {
       'with any other model or card, including 8 GB cards, it does nothing. If replies get slower with it, switch back to Automatic.' : '',
     // The same list as the "What's new" card, so "latest" questions aren't guessed.
     desktop ? '- ' + releaseNotes[0].title + ' (what is latest in the app; for questions about new or latest things, answer from this list): ' +
-      releaseNotes[0].features.join(' ') : '',
+      releaseNotes[0].features.map(function(f) { return f.indexOf('# ') === 0 ? f.slice(2) + ':' : f; }).join(' ') : '',
     desktop ? '- Speed: More speed is the biggest speed gain, where it works. On a 4 GB card, Automatic for pictures already does what ' +
       'Faster chat does, so choosing Faster chat there changes nothing.' : '',
     '- It cannot create images, control other programs, or send messages or email. Only Apex 2 can hear sound.'
