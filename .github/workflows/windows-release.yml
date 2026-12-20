@@ -14,7 +14,7 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # The in-app updater compares versions, so the tag must match the app's own version.
       - name: Check the tag matches hyperflux/version.py
@@ -37,7 +37,7 @@ jobs:
           }
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.14.8"
           architecture: x64

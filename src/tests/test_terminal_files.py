@@ -26,7 +26,7 @@ class TerminalFileTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
-        self.root = Path(self.folder.name)
+        self.root = Path(self.folder.name).resolve()  # full names, as HyperFlux shows them (not RUNNER~1)
         (self.root / "notes.txt").write_text("Remember: the build runs on Fridays.", encoding="utf-8")
         (self.root / "sub").mkdir()
         (self.root / "sub" / "app.py").write_text("print('hi')\n", encoding="utf-8")

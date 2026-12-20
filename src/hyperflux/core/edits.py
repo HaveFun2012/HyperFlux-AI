@@ -180,8 +180,10 @@ def _protected(path: Path) -> bool:
     roots = [os.environ.get(name) for name in ("WINDIR", "ProgramFiles", "ProgramFiles(x86)", "ProgramData")]
     if getattr(sys, "frozen", False):
         roots.append(str(paths.RESOURCE_ROOT))
-    target = os.path.normcase(str(path))
-    return any(root and (target + os.sep).startswith(os.path.normcase(root.rstrip("\\/")) + os.sep) for root in roots)
+    # realpath gives full names, so a short 8.3 name (C:\PROGRA~1) can't slip past the check.
+    target = os.path.normcase(os.path.realpath(str(path)))
+    return any(root and (target + os.sep).startswith(os.path.normcase(os.path.realpath(root.rstrip("\\/"))) + os.sep)
+               for root in roots)
 
 
 def _decode(data: bytes):
