@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
+import requests
+
 from hyperflux.core import models, prompts, tools
 from hyperflux.core.engine import HyperFluxEngine
 from hyperflux.core.models import ENOUGH_NOTE
@@ -124,6 +126,10 @@ class EngineToolTests(unittest.TestCase):
         self.engine.model_id = "apex2"
         self.engine.thinking_enabled = False
         self.prompts = []
+        # The hidden call for a search query: never the real server, and empty means "use the user's words".
+        hidden = patch("hyperflux.core.kobold.generate", return_value=("", "stop"))
+        hidden.start()
+        self.addCleanup(hidden.stop)
 
     def ask(self, question, *rounds):
         rounds = iter(rounds)
@@ -198,6 +204,51 @@ class EngineToolTests(unittest.TestCase):
                          "When did WW2 end?", "Hello", "I like my RTX 3060"):
             self.assertFalse(research.looks_up_first(question), question)
 
+    def test_product_names_skip_ordinary_words_before_a_number(self):
+        for text, names in {
+            "Use 2 sentences.": [], "Explain it. Use 2 examples": [], "then Use 2 eggs": [], "Step 3 is hard": [],
+            "Give 5 reasons": [], "Top 10 games": [], "read Chapter 4": [], "STEP 2": [], "Bananas 5 a day": [],
+            "Tell me more:\n- Add 3 eggs": [], "What is new in May 2026?": [],
+            "DLSS 5 any good?": ["DLSS 5"], "RTX 4060 or RX 7600?": ["RTX 4060", "RX 7600"], "Switch 2 worth it?": ["Switch 2"],
+            "It is out. Switch 2 is good": ["Switch 2"], "Is the Switch 2 good? Use 2 lines.": ["Switch 2"],
+            "Use DLSS 5": ["DLSS 5"], "Is the iPhone 17 Pro good": ["iPhone 17 Pro"],
+            "Nvidia Shield TV Ultra any good?": ["Nvidia Shield TV Ultra"],
+        }.items():
+            self.assertEqual(research.product_names(text), names, text)
+        for text in ("How much is 5 kg in pounds? Use 2 decimals.", "What is STEP 2?", "How much is it? Give 3 options"):
+            self.assertFalse(research.looks_up_first(text), text)
+        self.assertTrue(research.looks_up_first("Switch 2 worth it?"))
+
+    def test_the_models_query_is_checked(self):
+        checked = research.checked_query
+        self.assertEqual(checked(' "RTX 4060 8GB review" ', "Is the RTX 4060 with 8GB any good?"), "RTX 4060 8GB review")
+        self.assertEqual(checked("Nintendo Switch 2 price", "what about the price?"), "Nintendo Switch 2 price")
+        own = "Is the Nvidia Shield TV Ultra any good"
+        for bad in ("", None, "  ", "Nvidia Shield TV Pro review", "Nvidia Shield TV Ultra\nreview",
+                    "one two three four Nvidia Shield TV Ultra nine ten eleven", "<|tool_call>call"):
+            self.assertEqual(checked(bad, own + "?"), own, bad)
+        self.assertEqual(checked("DLSS release date", "is dlss 5 out yet?"), "is dlss 5 out yet")
+        self.assertEqual(checked("DLSS 4.5 release", "is dlss 4 out yet?"), "is dlss 4 out yet")
+        self.assertEqual(checked("gacha game reviews", "is the game Genshin any good?"), "is the game Genshin any good")
+
+    def test_an_automatic_search_asks_for_a_query_and_search_command_does_not(self):
+        self.engine.chat_history = [{"user": "old question", "assistant": "old answer"},
+                                    {"user": "Tell me about the Switch", "assistant": "It is a console."}]
+        with patch("hyperflux.core.kobold.generate", return_value=("Nintendo Switch latest model", "stop")) as hidden:
+            self.ask("what about the latest one?", "Here [1].")
+            self.assertEqual(self.search.call_args.args[1][0].split(" 20")[0], "Nintendo Switch latest model")
+            payload = hidden.call_args.args[0]
+            self.assertEqual((payload["max_length"], payload["temperature"]), (20, 0.2))
+            self.assertIn("It is a console.", payload["prompt"])
+            self.assertNotIn("old answer", payload["prompt"])
+            self.assertEqual(len(self.engine.chat_history), 3)  # the hidden call isn't part of the chat
+            hidden.reset_mock()
+            self.ask("/search latest switch", "Here [1].")
+            hidden.assert_not_called()
+        with patch("hyperflux.core.kobold.generate", side_effect=requests.ConnectionError()):
+            self.ask("What is DLSS 5?", "Here [1].")
+            self.assertIn("What is DLSS 5", self.search.call_args.args[1][0])
+
     def test_a_product_the_results_never_mention_is_pointed_out(self):
         pages = "NVIDIA Shield TV Pro review. The Galaxy Watch Ultra costs $649. Steam Deck OLED. Kindle Scribe."
         missing = {"Is the Nvidia Shield TV Ultra any good?": "Nvidia Shield TV Ultra",
@@ -240,6 +291,8 @@ class EngineToolTests(unittest.TestCase):
             pattern = getattr(research, "_" + name)
             flag = "i" if pattern.flags & re.IGNORECASE else ""
             self.assertIn(f"var {name} = /{pattern.pattern}/{flag};", PAGE)
+        self.assertEqual(page_json("SEARCH_REQUEST"), research.SEARCH_REQUEST)
+        self.assertIn(f"var QUERY_TOKENS = {research.QUERY_TOKENS};\nvar QUERY_TEMPERATURE = {research.QUERY_TEMPERATURE};", PAGE)
         self.assertIn(f"var ENOUGH_QUESTION = /{prompts._ENOUGH_QUESTION.pattern}/i;", PAGE)
         self.assertIn(f"var ENOUGH_NOTE = {json.dumps(ENOUGH_NOTE)};", PAGE)
         self.assertIn(f"var KNOWLEDGE_ENDS = {json.dumps(prompts.KNOWLEDGE_ENDS)};", PAGE)

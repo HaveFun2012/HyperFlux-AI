@@ -250,6 +250,29 @@ class HyperFluxEngine:
             tools.declarations(),
         )
 
+    def search_query_for(self, message, system_instruction):
+        """The query for an automatic search: a short hidden call asks the model for one. Anything that goes
+        wrong gives the user's own message."""
+        message = research.question_text(message)
+        # The same system turn as the answer's, so KoboldCpp doesn't have to read it again.
+        prompt = build_gemma4_prompt(
+            system_instruction,
+            [(exchange["user"][:1500], exchange["assistant"][:1500]) for exchange in self.chat_history[-1:]],
+            f"{research.SEARCH_REQUEST}\n\nMessage: {message[:1500]}",
+            False,
+            (self.max_context_length - 64) * Config.ESTIMATED_CHARS_PER_TOKEN,
+            tools.declarations(),
+        )
+        try:
+            reply, _ = kobold.generate({
+                "prompt": prompt, "max_context_length": self.max_context_length,
+                "max_length": research.QUERY_TOKENS, "temperature": research.QUERY_TEMPERATURE,
+                "stop_sequence": ["<turn|>", "<|turn>", *tools.NATIVE_STOPS],
+            })
+        except (requests.RequestException, ValueError):
+            reply = ""
+        return research.checked_query(reply, message)
+
     def query_local_llm(
         self,
         user_prompt,
@@ -257,11 +280,13 @@ class HyperFluxEngine:
         token_callback=None,
         quiet=False,
         remember_as=None,
+        rewrite_search=False,
     ):
         """Generate a reply. token_callback receives the answer so far (never the thinking).
 
         The model may use tools on the way (core/tools.py), at most MAX_TOOL_USES of them.
         search_for: search the web for this first, as if the model had asked (/search, or the backup).
+        rewrite_search: search_for is the user's own message; ask the model for a better query first.
         remember_as: what to keep in the chat history instead of user_prompt (e.g. the
         user's question, not the long prompt with web sources).
         """
@@ -275,6 +300,7 @@ class HyperFluxEngine:
         system_instruction = self.system_instruction or build_system_instruction(
             self.get_capabilities(), model_id, self.persona, self.custom_instructions
         )
+        base_instruction = system_instruction
         thinking_enabled = wants_thinking(intent, self.thinking_enabled, model_id)
         system_instruction += "\n\n" + build_thinking_instruction(
             intent, self.thinking_enabled, model_id
@@ -385,6 +411,8 @@ class HyperFluxEngine:
                         transcript = "The user wants this looked up on the web.\n<channel|>"
                         prefix = ""
                         collected.clear()
+                    if rewrite_search:
+                        search_for = self.search_query_for(intent, base_instruction)
                     use_tool("web_search", {"query": search_for})
                     round_payload = {**payload, "prompt": full_context_prompt + transcript}
                 while True:
@@ -410,7 +438,7 @@ class HyperFluxEngine:
                         thought_end = before.rfind("<channel|>")
                         collected[round_start:] = [before[:thought_end + len("<channel|>")]] if thought_end >= 0 else []
                         if not name:  # unreadable call: search the way the keyword rules would
-                            name, arguments = "web_search", {"query": search_text.optimize_search_query(intent)}
+                            name, arguments = "web_search", {"query": self.search_query_for(intent, base_instruction)}
                         use_tool(name, arguments)
                         room = (self.max_context_length - 64 - math.ceil(
                             len(full_context_prompt + transcript) / Config.ESTIMATED_CHARS_PER_TOKEN))
@@ -515,12 +543,13 @@ class HyperFluxEngine:
             final_prompt += MATH_INSTRUCTIONS
         # A named version or "right now" is looked up first: the model's memory of it is old.
         first = search_text.optimize_search_query(user_input) if research.looks_up_first(user_input) else None
-        answer = self.query_local_llm(final_prompt, search_for=first, token_callback=token_callback, quiet=quiet)
+        answer = self.query_local_llm(final_prompt, search_for=first, token_callback=token_callback, quiet=quiet,
+                                      rewrite_search=True)
         # Backup: it clearly needed a lookup and the answer admits nothing was checked.
         if not self.last_sources and research.needs_backup_search(user_input, answer) and self.chat_history:
             self.chat_history.pop()
             answer = self.query_local_llm(final_prompt, search_for=search_text.optimize_search_query(user_input),
-                                          token_callback=token_callback, quiet=quiet)
+                                          token_callback=token_callback, quiet=quiet, rewrite_search=True)
         return answer
 
 

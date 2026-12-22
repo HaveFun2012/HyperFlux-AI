@@ -2204,6 +2204,7 @@ var releaseNotes = [
       'What it looked up shows in a folded line above the answer, with links to the pages. Follow-up questions can use the same results without searching again.',
       'It treats web results as something to check, not as the truth: it compares them and says when they disagree or don\u2019t answer the question.',
       'Questions about a named version (\u201cDLSS 5\u201d) or about now (\u201cright now\u201d, \u201clatest\u201d) are looked up before it answers, whichever model you use. So is whether a named product is good, what it costs or how it compares. If it says something doesn\u2019t exist, HyperFlux checks first.',
+      'Automatic searches use a short query the model writes from your last messages, so \u201cwhat about the Pro?\u201d finds the right thing. /search still searches exactly what you type.',
       'It knows how old its knowledge is next to today\u2019s date, so it is less sure of old facts.',
       '# Answers',
       'Shorter, looser instructions, so replies sound natural. It recommends one option only when you ask what to choose.',
@@ -5295,7 +5296,7 @@ var ADMITS_NOT_CHECKING = /\b(?:(?:don'?t|do not|can(?:'?t|not)) (?:have |get )?
 // Looked up by HyperFlux before the model answers, whichever model it is: a named version ("DLSS 5") or
 // something about now. Mirrors looks_up_first in hyperflux/search/research.py.
 var KNOWN_VERSION = /\b(?:dlss|fsr|xess|rtx|gtx|iphone|ipad|galaxy|pixel|playstation|ps|xbox|nintendo switch|gta|windows(?! ?(?:7|8|10|11)\b)|android|ios|macos|gpt|gemini|claude|llama|qwen|gemma|deepseek|ryzen|directx|unreal engine|snapdragon)[ -]?(?:[a-z]{1,2} ?)?\d+(?:\.\d+)*\b/i;
-var NAMED_VERSION = /\b(?!(?:RM|USD|MYR|SGD|EUR|GBP|MP|UTF|ISO|SHA|AES|COVID|WW|AM|PM|KB|MB|GB|TB|HZ|MHZ|GHZ|KM|CM|MM|KG|BC|AD|HTTP|HTML|CSS|RFC|SPM|PT)[ -]?\d)[A-Z]{2,}[ -]?\d{1,4}(?:\.\d+)*\b/;
+var NAMED_VERSION = /\b(?!(?:RM|USD|MYR|SGD|EUR|GBP|MP|UTF|ISO|SHA|AES|COVID|WW|AM|PM|KB|MB|GB|TB|HZ|MHZ|GHZ|KM|CM|MM|KG|BC|AD|HTTP|HTML|CSS|RFC|SPM|PT|USE|ADD|STEP|GIVE|TOP|CHAPTER|PART|SECTION|PAGE|TABLE|FIGURE|QUESTION|TASK|OPTION|LEVEL|ROUND|VERSION|DAY|WEEK)[ -]?\d)(?:Switch|[A-Z]{2,})[ -]?\d{1,4}(?:\.\d+)*\b/;
 var ABOUT_NOW = /\b(?:right now|nowadays|these days|currently|at the moment|latest|newest|this (?:month|year)|in 20(?:2[5-9]|[3-9]\d)|release date|(?:out|released|available) yet|come out|coming out)\b/i;
 var LOOKUP_ASKING = /\?|^\s*(?:what|who|when|where|which|why|how|is|are|does|do|did|can|will|has|have|should|tell me|explain|compare)\b/i;
 var LOOKUP_NOT = /```|[{}]|\b(?:i'm|i am|i feel|def|import|function|traceback|stack trace|syntax error|compile[rd]?|pip install|script|code|regex|poem|story|essay|translate)\b/i;
@@ -5305,7 +5306,7 @@ var DENIES_IT_EXISTS = /\b(?:(?:does|do|did)(?:n't| not)(?: \w+){0,2} exist|(?:i
 var PRODUCT_ASK = /\b(?:any good|worth (?:it|buying|getting|the (?:money|price|upgrade))|should i (?:buy|get|upgrade)|how much (?:is|are|does|do|for)|price of|cost of|reviews?|(?:is|are) .{1,60} good)\b/i;
 var PRODUCT_COMPARE = /\b(?:vs|versus|better than|compared? (?:to|with)|difference between|or)\b/i;
 var PRODUCT_BRAND = /\b(?:nvidia|geforce|radeon|amd|intel|apple|macbook|airpods|samsung|sony|nintendo|microsoft|google|xiaomi|redmi|oppo|vivo|huawei|honor|oneplus|realme|lg|asus|acer|lenovo|dell|msi|razer|logitech|bose|jbl|anker|dyson|tesla|byd|garmin|gopro|dji|kindle|fitbit|steam deck)\b/i;
-var PRODUCT_NAME = /\S\s+[A-Z][a-z][\w-]+/;
+var PRODUCT_NAME = /[^\s.!?:;]\s+(?!(?:Use|Add|Step|Give|Top|Chapter|Part|Section|Page|Table|Figure|Question|Answer|Task|Option|Example|Number|Level|Round|Line|Item|Point|Rule|List|Season|Episode|Volume|Lesson|Unit|Room|Phase|Version|Day|Week|Month|Year|Show|Tell|Write|Make|Take|Get|Buy|Try|Pick|Choose|Find|Compare|Explain|Set|Put|Run|Read|Open|Play|Are|Was|Were|Does|Did|Can|Could|Will|Would|Should|Has|Have|What|Who|When|Where|Which|Why|How|The|Your|Our|His|Her|Their|This|That|These|Those|And|But|Then|Also|Please|Maybe|Hello|Hey|Thanks|Yes|Not|For|From|With|About|January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b)[A-Z][a-z][\w-]+/;
 function asksAboutProduct(text) {
   if (PRODUCT_BRAND.test(text)) return PRODUCT_ASK.test(text) || PRODUCT_COMPARE.test(text);
   return PRODUCT_ASK.test(text) && PRODUCT_NAME.test(text);
@@ -5422,6 +5423,42 @@ function toolStatus(name, args) {
   var value = String(args[Object.keys(args)[0]] || '');
   if (value.length > 80) value = value.slice(0, 80) + '\u2026';
   return (name === 'web_search' ? 'Searching: ' : name === 'open_page' ? 'Reading the web page ' : 'Calculating ') + value;
+}
+
+// ---- The query for an automatic search ----
+// What the user typed is often a poor search ("what about the Pro?"), so a short hidden call asks the model for
+// a query first. HyperFlux uses the user's own words when the reply can't be trusted (checked_query in
+// hyperflux/search/research.py). Not used for /search, or for a query the model chose itself.
+var SEARCH_REQUEST = "Write the web search query that would answer the message below. Use the earlier messages only to work out what it refers to. Keep every product name and number exactly as written. Reply with the query only, on one line, at most 10 words.";
+var QUERY_TOKENS = 20;
+var QUERY_TEMPERATURE = 0.2;
+
+async function searchQueryFor(message, history, modelId, statusNode, signal) {
+  var own = optimizeSearchQuery(message).slice(0, 100) || message.slice(0, 100);
+  setResearchStatus(statusNode, 'Choosing what to search');
+  try {
+    // The last question and answer, plus this message. The system turn is the answer's own, so KoboldCpp
+    // doesn't have to read it again. "search" as the intent keeps this message's notes out.
+    var recent = history.filter(function(m) { return !m.runtime; }).slice(-2);
+    var payload = {
+      prompt: buildSessionPrompt(recent, SEARCH_REQUEST + '\n\nMessage: ' + message.slice(0, 1500), null, true, modelId, 'search'),
+      max_context_length: effectiveContextLength(), max_length: QUERY_TOKENS, temperature: QUERY_TEMPERATURE,
+      stop_sequence: chatFormat().stops.concat(toolStops()), genkey: 'HFXQ' + Date.now().toString(36)
+    };
+    if (promptImage) payload.images = visualsOf(promptImage).map(function(url) { return url.split(',')[1]; });
+    if (promptSound) payload.audio = [promptSound.sound.sound.split(',')[1]];
+    var response = await fetch('http://localhost:5001/api/v1/generate', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload), signal: signal
+    });
+    if (!response.ok) return own;
+    var data = await response.json();
+    var reply = data.results && data.results[0] && data.results[0].text;
+    var checked = await postBridge('/research/query', {question: message.slice(0, 3900), reply: String(reply || '')}, signal, 5000);
+    return checked.data && checked.data.query || own;
+  } catch (error) {
+    if (signal && signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    return own;
+  }
 }
 
 async function runTool(name, args, question, links, statusNode, signal) {
@@ -6961,7 +6998,8 @@ var HF = (function(){
         var toolRecords = [];  // what was used for this answer
         var toolUses = 0;
         var toolBusy = false;
-        var searchFirst = /^\s*(?:search:|web:|\/search\s)/i.test(prompt) ? optimizeSearchQuery(prompt)
+        var searchCommand = /^\s*(?:search:|web:|\/search\s)/i.test(prompt);  // searched exactly as typed
+        var searchFirst = searchCommand ? optimizeSearchQuery(prompt)
           : canSearchLater && looksUpFirst(prompt) ? optimizeSearchQuery(prompt) : '';
         for (;;) {
         if (requestController.signal.aborted) throw new DOMException('Stopped', 'AbortError');
@@ -7092,7 +7130,8 @@ var HF = (function(){
           reply = '';
           replyPrefixLength = 0;
           sentUpTo = 0;
-          await useTool({name: 'web_search', args: {query: searchFirst}});
+          await useTool({name: 'web_search', args: {query: searchCommand ? searchFirst
+            : await searchQueryFor(prompt, sessionHistory, requestModel, contentNode, requestController.signal)}});
         }
         while (true) {
           var roundStart = reply.length;
@@ -7144,7 +7183,8 @@ var HF = (function(){
             reply = thoughtEnd >= 0 ? before.slice(0, thoughtEnd + 10) : before.slice(0, roundStart);
             revealed = Math.min(revealed, reply.length);
             // Unreadable: search the way the keyword rules would.
-            await useTool(call.name ? call : {name: 'web_search', args: {query: optimizeSearchQuery(prompt).slice(0, 100) || prompt.slice(0, 100)}});
+            await useTool(call.name ? call : {name: 'web_search', args: {query: searchCommand ? optimizeSearchQuery(prompt).slice(0, 100)
+              : await searchQueryFor(prompt, sessionHistory, requestModel, contentNode, requestController.signal)}});
             continue;
           }
           if (finishReason !== 'length' || continuations >= MAX_AUTO_CONTINUE + (thinkingCut ? 1 : 0)) break;

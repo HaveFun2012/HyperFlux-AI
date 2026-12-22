@@ -837,7 +837,7 @@ _ADMITS_NOT_CHECKING = re.compile(
 _KNOWN_VERSION = re.compile(
     r"\b(?:dlss|fsr|xess|rtx|gtx|iphone|ipad|galaxy|pixel|playstation|ps|xbox|nintendo switch|gta|windows(?! ?(?:7|8|10|11)\b)|android|ios|macos|gpt|gemini|claude|llama|qwen|gemma|deepseek|ryzen|directx|unreal engine|snapdragon)[ -]?(?:[a-z]{1,2} ?)?\d+(?:\.\d+)*\b", re.IGNORECASE)
 _NAMED_VERSION = re.compile(
-    r"\b(?!(?:RM|USD|MYR|SGD|EUR|GBP|MP|UTF|ISO|SHA|AES|COVID|WW|AM|PM|KB|MB|GB|TB|HZ|MHZ|GHZ|KM|CM|MM|KG|BC|AD|HTTP|HTML|CSS|RFC|SPM|PT)[ -]?\d)[A-Z]{2,}[ -]?\d{1,4}(?:\.\d+)*\b")
+    r"\b(?!(?:RM|USD|MYR|SGD|EUR|GBP|MP|UTF|ISO|SHA|AES|COVID|WW|AM|PM|KB|MB|GB|TB|HZ|MHZ|GHZ|KM|CM|MM|KG|BC|AD|HTTP|HTML|CSS|RFC|SPM|PT|USE|ADD|STEP|GIVE|TOP|CHAPTER|PART|SECTION|PAGE|TABLE|FIGURE|QUESTION|TASK|OPTION|LEVEL|ROUND|VERSION|DAY|WEEK)[ -]?\d)(?:Switch|[A-Z]{2,})[ -]?\d{1,4}(?:\.\d+)*\b")
 _ABOUT_NOW = re.compile(
     r"\b(?:right now|nowadays|these days|currently|at the moment|latest|newest|this (?:month|year)|in 20(?:2[5-9]|[3-9]\d)|release date|(?:out|released|available) yet|come out|coming out)\b", re.IGNORECASE)
 _LOOKUP_ASKING = re.compile(
@@ -856,7 +856,78 @@ _PRODUCT_COMPARE = re.compile(
 _PRODUCT_BRAND = re.compile(
     r"\b(?:nvidia|geforce|radeon|amd|intel|apple|macbook|airpods|samsung|sony|nintendo|microsoft|google|xiaomi|redmi|oppo|vivo|huawei|honor|oneplus|realme|lg|asus|acer|lenovo|dell|msi|razer|logitech|bose|jbl|anker|dyson|tesla|byd|garmin|gopro|dji|kindle|fitbit|steam deck)\b", re.IGNORECASE)
 _PRODUCT_NAME = re.compile(
-    r"\S\s+[A-Z][a-z][\w-]+")
+    r"[^\s.!?:;]\s+(?!(?:Use|Add|Step|Give|Top|Chapter|Part|Section|Page|Table|Figure|Question|Answer|Task|Option|Example|Number|Level|Round|Line|Item|Point|Rule|List|Season|Episode|Volume|Lesson|Unit|Room|Phase|Version|Day|Week|Month|Year|Show|Tell|Write|Make|Take|Get|Buy|Try|Pick|Choose|Find|Compare|Explain|Set|Put|Run|Read|Open|Play|Are|Was|Were|Does|Did|Can|Could|Will|Would|Should|Has|Have|What|Who|When|Where|Which|Why|How|The|Your|Our|His|Her|Their|This|That|These|Those|And|But|Then|Also|Please|Maybe|Hello|Hey|Thanks|Yes|Not|For|From|With|About|January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b)[A-Z][a-z][\w-]+")
+
+
+# Words that aren't a product name even with a capital and a number after them ("Use 2", "Chapter 3").
+_COMMON_WORDS = frozenset((
+    "use add step give top chapter part section page table figure question answer task option example number "
+    "level round line item point rule list season episode volume lesson unit room phase version day week month"
+    " year show tell write make take get buy try pick choose find compare explain set put run read open play "
+    "is are was were do does did can could will would should has have what who when where which why how the an"
+    " my your our his her their this that these those if and or but so then also please maybe hello hi hey "
+    "thanks yes no not in on at for from with about january february march april may june july august "
+    "september october november december monday tuesday wednesday thursday friday saturday sunday"
+).split())
+_NAME_RUN = re.compile(r"(?<![\w-])(?:[A-Z][\w-]*|i[A-Z]\w+)(?:[ \t]+(?:[A-Z][\w-]*|i[A-Z]\w+|\d[\w-]*(?:\.\d+)*))+")
+# "RTX", "GeForce", "WH-1000XM5", "Switch": a product word even at the start of a sentence.
+_PRODUCT_WORD = re.compile(r"[A-Z][A-Z\d-]+|\w*[a-z][A-Z]\w*|Switch|Galaxy|Pixel|Windows|Android|Gemini|Claude|Llama|Gemma|Ryzen"
+                           r"|Snapdragon")
+
+
+def product_names(text):
+    """The product-like names in a message, as written: "DLSS 5", "Switch 2", "Nvidia Shield TV".
+
+    The first word of a sentence has a capital anyway, so it counts only when it is a known product word."""
+    text = str(text or "")
+    names = []
+    for match in _NAME_RUN.finditer(text):
+        words = match.group().split()
+        before = text[:match.start()].rstrip(" \t\"'(*-\u201c\u2018\u2022")
+        if (not before or before[-1] in ".!?:;\n") and not (
+                _PRODUCT_WORD.fullmatch(words[0]) or _PRODUCT_BRAND.fullmatch(words[0])
+                or _PRODUCT_BRAND.match(match.group())):
+            words = words[1:]
+        while words and (words[0].casefold() in _COMMON_WORDS or words[0][0].isdigit()):
+            words = words[1:]
+        if len(words) > 1:
+            names.append(" ".join(words))
+    return names
+
+
+# ----- the query for an automatic search ------------------------------------------------------------
+# What the user typed is often a poor search ("what about the Pro?"), so the model is asked for a query first.
+# Mirrored in HyperFlux Web.html. The reply is only used if it passes checked_query.
+SEARCH_REQUEST = (
+    "Write the web search query that would answer the message below. Use the earlier messages only to "
+    "work out what it refers to. Keep every product name and number exactly as written. Reply with the "
+    "query only, on one line, at most 10 words."
+)
+QUERY_TOKENS = 20
+QUERY_TEMPERATURE = 0.2
+
+
+def _plain(text):
+    return " " + re.sub(r"[^\w]+", " ", str(text).casefold()) + " "
+
+
+def checked_query(reply, message):
+    """The model's search query, or the user's own message when the reply can't be trusted: it is empty, has
+    several lines or more than 10 words, or lost a product name or number the user wrote."""
+    typed = question_text(message)
+    own = optimize_search_query(typed)
+    query = str(reply or "").strip().strip("\"'`\u201c\u201d").strip()
+    if not query or "\n" in query or "<" in query or len(query.split()) > 10:
+        return own
+    numbers = set(re.findall(r"\d+(?:[.,]\d+)*", typed))
+    if not numbers <= set(re.findall(r"\d+(?:[.,]\d+)*", query)):
+        return own
+    names = product_names(typed) + [m.group() for pattern in (_KNOWN_VERSION, _NAMED_VERSION, _PRODUCT_BRAND)
+                                  for m in pattern.finditer(typed)]
+    # A single name inside a sentence counts too ("is Genshin any good").
+    names += [m.group() for m in re.finditer(r"(?<=[\w,] )[A-Z][\w-]+", typed) if m.group().casefold() not in _COMMON_WORDS]
+    found = _plain(query)
+    return query if all(_plain(name) in found for name in names) else own
 
 
 def asks_about_product(text):

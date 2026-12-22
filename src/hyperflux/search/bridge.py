@@ -199,7 +199,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "Host not allowed."})
             return
         route = urlsplit(self.path).path
-        if route not in ("/search", "/research/tidy", "/research/check", "/tools/run",
+        if route not in ("/search", "/research/tidy", "/research/check", "/research/query", "/tools/run",
                          "/local-models/switch", "/vision/install", "/update/install", "/update/skip",
                          "/update/prompted", "/image-helper/enable", "/image-helper/disable",
                          "/image-helper/wake", "/image-helper/used",
@@ -449,6 +449,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
 
     def _research(self, route):
         """/tools/run       {name, arguments, question, links} -> {ok, text, label, sources}: a tool the model chose
+        /research/query  {question, reply}   -> {query}: the model's search query if it is usable, else the user's words
         /research/tidy   {answer}            -> {answer} without repeated sentences
         /research/check  {question, answer}  -> each fact marked supported, different or unclear
         """
@@ -476,6 +477,9 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         question = data.get("question") if isinstance(data, dict) else None
         if not isinstance(question, str) or not question.strip() or len(question) > 4000:
             self._send_json(400, {"error": "The question must be 1 to 4000 characters."})
+            return
+        if route == "/research/query":
+            self._send_json(200, {"query": research.checked_query(data.get("reply"), question)})
             return
         if route == "/research/check":
             answer = data.get("answer")

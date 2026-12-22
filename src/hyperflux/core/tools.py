@@ -155,10 +155,6 @@ def _failed(text, label):
     return {"ok": False, "text": text, "label": label, "sources": []}
 
 
-# Two or more words in a row that start with a capital or a digit, after the first word of the question.
-_NAME = re.compile(r"(?<=\s)[A-Z][\w-]*(?:\s+(?:[A-Z][\w-]*|\d[\w-]*))+")
-
-
 def missing_name(question, results):
     """The product a question names, if the results never mention it ('' otherwise). A small model describes
     the nearest real product instead ("Shield TV Pro" for a made-up "Shield TV Ultra") unless it is told."""
@@ -168,7 +164,7 @@ def missing_name(question, results):
     def plain(text):
         return " " + re.sub(r"[^a-z0-9]+", " ", text.lower()) + " "
     found = plain(results)
-    for name in _NAME.findall(str(question)):
+    for name in research.product_names(question):
         words = name.split()
         # Pages often leave out the maker: "Galaxy Watch Ultra" is enough for "Samsung Galaxy Watch Ultra".
         if plain(" ".join(words[1:] if len(words) > 2 else words)) not in found:
