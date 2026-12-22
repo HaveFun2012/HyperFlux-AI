@@ -161,7 +161,7 @@ class SetupWizard(QDialog):
         self.download_model = QCheckBox("Download a model from Hugging Face")
         self.download_model.toggled.connect(self._toggle_model_path)
         layout.addWidget(self.download_model)
-        # E2B is pre-selected; E4B is there for anyone who wants it. RAM is shown as
+        # Bolt is pre-selected; the two Gemma models are there for anyone who wants them. RAM is shown as
         # information only and never changes the choice.
         self.download_choice = QComboBox()
         for key, info in assets.GEMMA_MODELS.items():
@@ -269,7 +269,7 @@ class SetupWizard(QDialog):
     def _update_model_note(self, *_):
         info = self._selected_download()
         note = (
-            f"Released by Google under the <a href=\"{info['license_url']}\">"
+            f"{info['credit']} under the <a href=\"{info['license_url']}\">"
             f"{info['license_name']}</a>. Saved to your HyperFlux data folder; "
             "the download is checked against a fixed SHA-256 fingerprint."
         )
@@ -292,7 +292,7 @@ class SetupWizard(QDialog):
             f"HyperFlux will download <b>{info['label']}</b> "
             f"({info['size'] / 1e9:.1f} GB) from "
             f"<a href=\"{info['source_page']}\">Hugging Face</a>.<br><br>"
-            f"Gemma 4 is made by Google and released under the "
+            f"{info['credit']} under the "
             f"<a href=\"{info['license_url']}\">{info['license_name']}</a>. "
             "By downloading it you agree to those terms.<br><br>"
             f"You need about {info['size'] / 1e9 + 0.1:.1f} GB of free disk space. "

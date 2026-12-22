@@ -173,7 +173,7 @@ class EngineToolTests(unittest.TestCase):
         self.assertEqual(len(self.engine.chat_history), 1)
 
     def test_a_promise_to_search_becomes_a_search(self):
-        reply = self.ask("How much is an iPhone Pro in Malaysia?", "**Searching for Price**\nI will search for it.", "RM5,499.")
+        reply = self.ask("What do plumbers charge in Malaysia?", "**Searching for Price**\nI will search for it.", "RM5,499.")
         self.assertEqual(reply, "RM5,499.")
         self.search.assert_called_once()
         self.assertFalse(research.needs_backup_search("Explain binary search", "Let me explain how it halves the list."))
@@ -186,13 +186,30 @@ class EngineToolTests(unittest.TestCase):
     def test_what_is_looked_up_first(self):
         for question in ("What is DLSS 5?", "is dlss 5 real?", "Is the RTX 5090 good?", "Tell me about GPT-6",
                          "Is 8GB of VRAM enough for the games people are playing right now?",
-                         "What's the latest Minecraft version?", "Is GTA 6 out yet?", "What is FSR 4"):
+                         "Is the Nvidia Shield TV Ultra any good?", "is the nvidia shield tv ultra any good",
+                         "Is the Steam Deck worth it?", "How much is the Dyson Airwrap?", "Should I buy the Kindle Scribe?",
+                         "AMD or Nvidia for gaming?", "What's the latest Minecraft version?", "Is GTA 6 out yet?", "What is FSR 4"):
             self.assertTrue(research.looks_up_first(question), question)
         for question in ("Is 8GB of VRAM enough?", "What is 5 + 5?", "How do I open settings in Windows 11?",
                          "I'm sad right now, what should I do?", "Why does UTF-8 exist?", "Is RM 50 a lot?",
                          "Write a poem about the latest snow", "Fix this code: print(GPT 5)?", "How do I boil eggs?",
+                         "Is Python better than Java?", "Should I learn Python or JavaScript first?", "Is coffee good for you?",
+                         "Is 16 GB of RAM worth it?", "Who founded Nvidia?", "Should I get a dog?", "How much is 5 kg in pounds?",
                          "When did WW2 end?", "Hello", "I like my RTX 3060"):
             self.assertFalse(research.looks_up_first(question), question)
+
+    def test_a_product_the_results_never_mention_is_pointed_out(self):
+        pages = "NVIDIA Shield TV Pro review. The Galaxy Watch Ultra costs $649. Steam Deck OLED. Kindle Scribe."
+        missing = {"Is the Nvidia Shield TV Ultra any good?": "Nvidia Shield TV Ultra",
+                   "How much is the Samsung Galaxy Watch Titan Pro?": "Samsung Galaxy Watch Titan Pro",
+                   "Is the Nvidia Shield TV Pro any good?": "", "How much is the Samsung Galaxy Watch Ultra?": "",
+                   "Is the Steam Deck OLED worth it?": "", "Is the Kindle Scribe any good?": "",
+                   "What is the capital of New Zealand?": "", "is nvidia any good": ""}
+        for question, name in missing.items():
+            self.assertEqual(tools.missing_name(question, pages), name, question)
+        with patch.object(research, "gather_sources", return_value=FOUND):
+            text = tools.run("web_search", {"query": "shield"}, question="Is the Nvidia Shield TV Ultra any good?")["text"]
+        self.assertIn('None of these results mention "Nvidia Shield TV Ultra"', text)
 
     def test_saying_something_does_not_exist_is_checked(self):
         for answer in ("DLSS Five does not exist.", "There is no such product.", "It hasn't been officially released yet.",
@@ -218,7 +235,8 @@ class EngineToolTests(unittest.TestCase):
         self.assertFalse([text for text in shown if text.endswith("<")], shown)
 
     def test_the_page_uses_the_same_rules(self):
-        for name in ("KNOWN_VERSION", "NAMED_VERSION", "ABOUT_NOW", "LOOKUP_ASKING", "LOOKUP_NOT", "DENIES_IT_EXISTS"):
+        for name in ("KNOWN_VERSION", "NAMED_VERSION", "ABOUT_NOW", "LOOKUP_ASKING", "LOOKUP_NOT", "DENIES_IT_EXISTS",
+                     "PRODUCT_ASK", "PRODUCT_COMPARE", "PRODUCT_BRAND", "PRODUCT_NAME"):
             pattern = getattr(research, "_" + name)
             flag = "i" if pattern.flags & re.IGNORECASE else ""
             self.assertIn(f"var {name} = /{pattern.pattern}/{flag};", PAGE)

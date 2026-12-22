@@ -23,8 +23,9 @@ RUNTIME_CONFIG = APP_DATA / "runtime.json"
 
 # Downloadable models, each pinned to one exact file: a fixed repository commit, size,
 # and SHA-256, so the download can't silently change. (Checked against Hugging Face
-# on 2026-11-03.) E2B is the default; E4B is optional and never chosen for the user.
+# on 2026-11-03.) Bolt is pre-selected in setup; the reasons are in docs/recommended-model.md.
 _GEMMA_LICENSE = {
+    "credit": "Gemma 4 is made by Google and released",
     "license_name": "Apache License 2.0",
     "license_url": "https://ai.google.dev/gemma/docs/gemma_4_license",
 }
@@ -47,11 +48,29 @@ def _pinned_gemma(size_name, commit, size, sha256, repo=None, filename=None, lab
 
 
 GEMMA_MODELS = {
-    # The model HyperFlux was developed and tested with.
+    # NVIDIA's further training of Gemma 4 E4B, so it uses the E4B picture and sound file. This exact file
+    # was tested with HyperFlux's tools, pictures and recordings. (Checked against Hugging Face on 2026-12-22.)
+    "bolt": {
+        "label": "NVIDIA Nemotron 3.5 Bolt E4B (Unsloth Q3_K_XL)",
+        "display_name": "NVIDIA Nemotron 3.5 Bolt E4B",
+        "filename": "NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf",
+        "url": "https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/resolve/"
+               "b738967d6da3441a7d1c71fcec15e49e32e16ecd/NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf",
+        "size": 4_219_133_120,
+        "sha256": "3f8032b9d2c18536c4ac51b97959a563cc27434de99823640c98147edc62ce9b",
+        "source_page": "https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF",
+        "credit": "Bolt is made by NVIDIA from Google's Gemma 4 (Apache License 2.0) and released",
+        "license_name": "OpenMDW License 1.1",
+        "license_url": "https://openmdw.ai/license/1-1/",
+        "summary": "Recommended. Follows instructions best; with 8 GB of RAM it needs a 4 GB graphics card.",
+        "min_ram_gb": 12,
+        "family": "e4b",
+    },
+    # The smallest: for PCs with 8 GB of RAM and no graphics card of their own.
     "e2b": _pinned_gemma(
         "E2B", "eed445ccfb8aef2e279df1a97e133baf06e443b4", 3_427_880_384,
         "71e6e8cb64a76da1a734fb8f6ba389d2784950d9902f5e87244fca0a15190c94",
-        summary="Recommended. Fast, and runs well on 8 GB of RAM.",
+        summary="Lighter and faster. For 8 GB of RAM without a graphics card.",
         min_ram_gb=8,
     ),
     # Better at trick questions and real-world reasoning, but slower and heavier. This is
@@ -62,12 +81,12 @@ GEMMA_MODELS = {
         "3cf61de12daa015ee0f7b68e7b7c541405bf220e1e942bad8b47cab827d7df80",
         repo="unsloth/gemma-4-E4B-it-GGUF", filename="gemma-4-E4B-it-UD-Q4_K_XL.gguf",
         label="Gemma 4 E4B (Unsloth Q4_K_XL)",
-        summary="Optional. Best quality here, but slower; best with 16 GB of RAM.",
+        summary="Google's original. Larger and slower; best with 16 GB of RAM.",
         min_ram_gb=16,
         temperature=0.5,
     ),
 }
-DEFAULT_GEMMA = "e2b"
+DEFAULT_GEMMA = "bolt"
 # The E4B file earlier versions downloaded (lmstudio Q4_K_M): still recognised, no longer offered.
 LEGACY_GEMMA = {"gemma-4-e4b-it-q4_k_m.gguf": "e4b"}
 LEGACY_GEMMA_SIZES = {5_335_291_936: "e4b"}
@@ -104,13 +123,13 @@ def is_vision_file(path):
 
 
 def model_family(model_path):
-    """'e2b' or 'e4b' for a Gemma 4 model file (by name, pinned size or header), else None."""
+    """'e2b' or 'e4b' for a model built on Gemma 4 (by name, pinned size or header), else None."""
     if not model_path:
         return None
     path = Path(model_path)
     for key, info in GEMMA_MODELS.items():
         if path.name.casefold() == info["filename"].casefold():
-            return key
+            return info.get("family", key)
     if LEGACY_GEMMA.get(path.name.casefold()) in GEMMA_MODELS:
         return LEGACY_GEMMA[path.name.casefold()]
     try:
@@ -119,11 +138,11 @@ def model_family(model_path):
         return None
     for key, info in GEMMA_MODELS.items():
         if size == info["size"]:
-            return key
+            return info.get("family", key)
     if LEGACY_GEMMA_SIZES.get(size) in GEMMA_MODELS:
         return LEGACY_GEMMA_SIZES[size]
     name = (gguf_model_name(path) or "") + " " + path.stem
-    for key in GEMMA_MODELS:
+    for key in VISION_FILES:
         if re.search(rf"(?<![a-z0-9]){key}(?![a-z0-9])", name, re.IGNORECASE):
             return key
     return None
@@ -531,7 +550,7 @@ def model_download_path(model_key=None):
 
 
 def download_gemma_model(progress, log, is_cancelled, model_key=None):
-    """Download a pinned model (E2B unless model_key says otherwise), or reuse a
+    """Download a pinned model (the recommended one unless model_key says otherwise), or reuse a
     verified copy; returns its path.
 
     The file must match the pinned size and SHA-256. An unfinished download resumes

@@ -1,4 +1,4 @@
-"""The Unsloth dynamic E4B is HyperFlux's recommended optional model, and runs at temperature 0.5."""
+"""Bolt is the recommended download; the Unsloth dynamic Gemma E4B runs at temperature 0.5."""
 
 import tempfile
 import unittest
@@ -23,7 +23,15 @@ class RecommendedModelTests(unittest.TestCase):
         self.assertEqual(info["temperature"], 0.5)
         self.assertNotIn("temperature", runtime_assets.GEMMA_MODELS["e2b"])
 
-    def test_only_the_recommended_file_gets_a_temperature(self):
+    def test_bolt_uses_the_e4b_picture_file_and_other_bolts_do_not_pass_for_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bolt = gguf(directory, "NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf")
+            big = gguf(directory, "NVIDIA-Nemotron-3.5-Bolt-74B-A9B-Q4.gguf")
+            self.assertEqual(runtime_assets.model_family(bolt), "e4b")
+            self.assertIsNone(runtime_assets.model_family(big))
+            self.assertIsNone(runtime_assets.recommended_temperature(bolt))
+
+    def test_only_the_tuned_file_gets_a_temperature(self):
         with tempfile.TemporaryDirectory() as directory:
             ud = gguf(directory, "gemma-4-E4B-it-UD-Q4_K_XL.gguf")
             old = gguf(directory, "gemma-4-E4B-it-Q4_K_M.gguf")

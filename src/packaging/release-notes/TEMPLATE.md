@@ -28,7 +28,7 @@ bundled, but setup can download the recommended model for you.
 - **Command menu:** type `/` to see every command.
 - **Themes:** six colour themes, each in Dark, Light or Match system.
 - **Easy setup:** choose your own GGUF model or download the recommended
-  Gemma 4 E2B; KoboldCpp is downloaded from its official release when needed.
+  NVIDIA Bolt E4B; KoboldCpp is downloaded from its official release when needed.
 - **Updates that ask first:** new versions are offered with their patch notes
   and the files that changed; **Later** keeps the offer in the sidebar. Every
   installer is verified by SHA-256.
@@ -38,16 +38,16 @@ bundled, but setup can download the recommended model for you.
 
 Download `HyperFlux-Setup.exe` from the release page and run it (no
 administrator rights needed). During first-run setup, select an existing GGUF
-model, or let setup download the recommended Gemma 4 E2B Q4_K_M (3.4 GB,
-Apache 2.0, SHA-256 verified).
+model, or let setup download the recommended NVIDIA Nemotron 3.5 Bolt E4B
+Q3_K_XL (4.2 GB, OpenMDW 1.1, SHA-256 verified).
 
 ## Requirements and downloads
 
 - Windows 10/11, x64
 - Installer size: measured by the release workflow
-- Model: your own GGUF, or the optional Gemma 4 E2B Q4_K_M download (3.4 GB); not bundled.
+- Model: your own GGUF, or the optional Bolt E4B (4.2 GB) or Gemma 4 download; not bundled.
 - KoboldCpp: downloaded from its official release only when needed
-- About 4.5 GB of free disk space for the app, model and KoboldCpp, plus about
+- About 5.5 GB of free disk space for the app, model and KoboldCpp, plus about
   1 GB for the optional image input
 
 ## Known issues

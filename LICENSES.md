@@ -25,6 +25,15 @@ included with the installer.
   release when no compatible user-selected copy exists. Review the exact
   version's license and redistribution/source-notice requirements. Do not
   bundle its binary until that review is complete.
+- **NVIDIA Nemotron 3.5 Bolt E4B Q3_K_XL GGUF:** not included in the installer
+  or source repository. Setup can download it on the user's request, after
+  showing the licence: `unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF`, commit
+  `b738967d6da3441a7d1c71fcec15e49e32e16ecd`, file
+  `NVIDIA-Nemotron-3.5-Bolt-E4B-UD-Q3_K_XL.gguf`, 4,219,133,120 bytes, SHA-256
+  `3f8032b9d2c18536c4ac51b97959a563cc27434de99823640c98147edc62ce9b`.
+  Released by NVIDIA under the OpenMDW License 1.1
+  (https://openmdw.ai/license/1-1/) and built on Google's Gemma 4 (Apache
+  License 2.0). HyperFlux does not redistribute the weights.
 - **Gemma 4 E2B Q4_K_M GGUF:** not included in the installer or source
   repository. Setup can download it on the user's request, after showing the
   licence: `lmstudio-community/gemma-4-E2B-it-GGUF`, commit

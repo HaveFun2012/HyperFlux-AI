@@ -262,13 +262,14 @@ class GemmaDownloadTests(unittest.TestCase):
         self.assertRegex(url, r"/resolve/[0-9a-f]{40}/")
         self.assertRegex(runtime_assets.GEMMA_MODEL["sha256"], r"^[0-9a-f]{64}$")
 
-    def test_e2b_is_the_default_and_e4b_is_an_optional_pinned_choice(self):
-        self.assertEqual(runtime_assets.DEFAULT_GEMMA, "e2b")
-        self.assertIs(runtime_assets.GEMMA_MODEL, runtime_assets.GEMMA_MODELS["e2b"])
+    def test_bolt_is_the_default_and_every_choice_is_pinned(self):
+        self.assertEqual(runtime_assets.DEFAULT_GEMMA, "bolt")
+        self.assertIs(runtime_assets.GEMMA_MODEL, runtime_assets.GEMMA_MODELS["bolt"])
         for key, info in runtime_assets.GEMMA_MODELS.items():
             self.assertRegex(info["url"], r"^https://huggingface\.co/.+/resolve/[0-9a-f]{40}/", key)
             self.assertRegex(info["sha256"], r"^[0-9a-f]{64}$", key)
-            self.assertTrue(info["url"].endswith(info["filename"]), key)
+            self.assertTrue(info["url"].endswith("/" + info["filename"]), key)
+            self.assertTrue(info["credit"] and info["license_url"].startswith("https://"), key)
         self.assertNotEqual(runtime_assets.GEMMA_MODELS["e2b"]["filename"],
                             runtime_assets.GEMMA_MODELS["e4b"]["filename"])
         with self.assertRaises(ValueError):

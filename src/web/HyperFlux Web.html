@@ -779,13 +779,14 @@ body.style-glass .theme-opt:hover,body.style-glass .theme-opt.selected{transform
 .space-switch button.active{background:var(--acbg);color:var(--t1);box-shadow:inset 0 0 0 1px var(--acbr)}
 .space-switch button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 body.hf-generating .space-switch button:not(.active){opacity:.45;cursor:not-allowed}
+img.turning-logo{width:18px;height:18px;object-fit:contain;flex:0 0 auto}
 body:not(.space-code) .model-opt[data-model="cipher"]{display:none}
 body.space-code .model-col:first-child .model-opt:not([data-model="cipher"]),
 body.space-code #oldModelsToggle,body.space-code #oldModels,body.space-code .model-col:first-child .model-menu-note{display:none}
-/* The one HyperFlux animation: a star that grows, shrinks and bobs, wherever HyperFlux is working.
-   Its 9 steps are drawn by the script (see STAR_STEPS), so the page is redrawn only when it changes. */
+/* HyperFlux Code's animation: a star that grows, shrinks and bobs. (HyperFlux chat turns its logo: see
+   LOGO_TURN.) Its 9 steps are drawn by the script (see STAR_STEPS), so the page is redrawn only when it changes. */
 .hf-star{display:inline-block;width:16px;text-align:center;color:var(--ac3);font:700 16px/1.4 var(--font);font-variant-emoji:text}
-/* The line under a working answer: the star, what is happening, and a clock. */
+/* The line under a working Code answer: the star, what is happening, and a clock. */
 .msg-a .code-spinner{position:relative;display:flex;align-items:baseline;gap:8px;margin-top:10px;
   color:var(--t3);font-size:calc(13.5px * var(--ui-scale,1))}
 .msg-a.code-turn .code-spinner .hf-star{position:absolute;left:-25px;top:-.1em}  /* in the timeline's dot column */
@@ -1864,7 +1865,7 @@ function buildCheckPanel(check) {
   if (check.status === 'working') {
     summary.textContent = 'Finding the facts and searching each one\u2026';
     panel.classList.add('working');
-    head.insertBefore(buildStar(), title);
+    head.insertBefore(buildWorkingMark(), title);
     return panel;
   }
   if (check.error) {
@@ -2202,7 +2203,7 @@ var releaseNotes = [
       'The model now decides for itself when to search the web, open a page or use a calculator, instead of HyperFlux searching on certain words. At most two uses per message; /search still always searches.',
       'What it looked up shows in a folded line above the answer, with links to the pages. Follow-up questions can use the same results without searching again.',
       'It treats web results as something to check, not as the truth: it compares them and says when they disagree or don\u2019t answer the question.',
-      'Questions about a named version (\u201cDLSS 5\u201d) or about now (\u201cright now\u201d, \u201clatest\u201d) are looked up before it answers, whichever model you use. If it says something doesn\u2019t exist, HyperFlux checks first.',
+      'Questions about a named version (\u201cDLSS 5\u201d) or about now (\u201cright now\u201d, \u201clatest\u201d) are looked up before it answers, whichever model you use. So is whether a named product is good, what it costs or how it compares. If it says something doesn\u2019t exist, HyperFlux checks first.',
       'It knows how old its knowledge is next to today\u2019s date, so it is less sure of old facts.',
       '# Answers',
       'Shorter, looser instructions, so replies sound natural. It recommends one option only when you ask what to choose.',
@@ -2210,6 +2211,7 @@ var releaseNotes = [
       'Replies with thinking no longer start with a stray \u201c<\u201d.',
       'Files can be up to 12,000 characters (it was 3,000) with a conversation memory of 8,192 or more, and a follow-up question can still use the file.',
       'Cipher 1 knows it can edit your files (with your OK) and no longer says it can\u2019t.',
+      'Setup now recommends NVIDIA\u2019s Bolt E4B, which is built on Gemma 4 and follows instructions better. The Gemma models are still offered, and the model you use now isn\u2019t changed.',
       'Models built on Gemma 4 under another name, like NVIDIA\u2019s Bolt, now use Gemma 4\u2019s own thinking and tools.',
       '# Speed',
       'Faster replies on small graphics cards: while a reply is written, the window is redrawn only a few times a second and without blur, so the card can work on the answer.',
@@ -2218,7 +2220,7 @@ var releaseNotes = [
       'HyperFlux asks in its own window before running any code, every time, including the test after a change.',
       'Links open in your normal browser. Only pages you or a search named can be opened, never ones on this PC or your home network.',
       '# Look',
-      'One animation everywhere: the bobbing HyperFlux star, with what it is doing and a clock. It replaces the rings, the moving logo and the shimmer, and keeps its timing.',
+      'One animation in each space: in HyperFlux the logo turns to its next point and pops, in HyperFlux Code it is the bobbing star. They replace the rings and the shimmer, and keep their timing.',
       'A Look button on the home page switches between its two looks. The dots no longer show through the message box, and the greeting is just \u201cGood evening\u201d when you haven\u2019t set a name.'
     ]
   },
@@ -2716,7 +2718,7 @@ function updateGreeting() {
 
 
 
-// Some models HyperFlux was tuned for (the recommended Unsloth dynamic Gemma 4 E4B) have their own
+// Some models HyperFlux was tuned for (the Unsloth dynamic Gemma 4 E4B) have their own
 // temperature; the model list reports it. It applies until the user picks a temperature themselves,
 // so a changed slider always wins. A model without one just uses the user's setting.
 function presetTemperature() {
@@ -3489,7 +3491,7 @@ function appGuide() {
     // Naming a setting isn't enough: the model invents how it works, so say exactly what it offers.
     desktop ? '- "Pictures or chat speed" has three choices: Automatic, Faster chat, Faster pictures.' : '',
     desktop ? '- "GPU layers" has only two choices: Automatic (default) and More speed. There is no layer number or slider to adjust. ' +
-      'More speed works only with the recommended Unsloth Gemma 4 E4B on a 4 GB NVIDIA card, with conversation memory of 8,192 or less; ' +
+      'More speed works only with Unsloth\u2019s Gemma 4 E4B (Q4_K_XL) on a 4 GB NVIDIA card, with conversation memory of 8,192 or less; ' +
       'with any other model or card, including 8 GB cards, it does nothing. If replies get slower with it, switch back to Automatic.' : '',
     // The same list as the "What's new" card, so "latest" questions aren't guessed.
     desktop ? '- ' + releaseNotes[0].title + ' (what is latest in the app; for questions about new or latest things, answer from this list): ' +
@@ -4870,7 +4872,51 @@ async function offerFileChanges(aiNode, sess, message, reply) {
 // HyperFlux chat's working look: the logo turns a sixth (its six arms make each turn look like a
 // tick of a clock) and glows while the answer is on its way; a cursor follows the text as it's
 // written. Code answers have their own spinner line instead.
-// The HyperFlux star: 8 steps of 125 ms, then a 0.4 s rest. [shape, height in px].
+// HyperFlux chat's animation: every 1.4 s the logo turns to its next point, shrinking a little, and pops back.
+// It moves for 0.7 s and then nothing is redrawn until the next turn, so the graphics card gets a break.
+var LOGO_TURN = [
+  {transform: 'rotate(0deg) scale(1)', easing: 'cubic-bezier(.5,0,.2,1)'},
+  {transform: 'rotate(60deg) scale(.9)', offset: .7, easing: 'cubic-bezier(.5,0,.2,1)'},
+  {transform: 'rotate(60deg) scale(1)'}
+];
+var LOGO_TURN_MS = 700, LOGO_BEAT_MS = 1400;
+var logoTimer = null;
+
+function startLogoTurn() { if (logoTimer === null) turnLogos(Date.now()); }
+
+// due: when this turn was meant to start. The next one counts from it, so a late turn doesn't shift the beat.
+function turnLogos(due) {
+  logoTimer = null;
+  var logos = document.querySelectorAll('.msg-a.working .a-ava img, img.turning-logo');
+  if (!logos.length || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  if (!document.hidden) logos.forEach(function(logo) { logo.animate(LOGO_TURN, {duration: LOGO_TURN_MS}); });
+  var now = Date.now();
+  do { due += LOGO_BEAT_MS; } while (due <= now);
+  logoTimer = setTimeout(function() { turnLogos(due); }, due - now);
+}
+
+// The working mark for a panel: the turning logo in HyperFlux, the star in HyperFlux Code.
+function buildWorkingMark() {
+  if (document.body.classList.contains('space-code')) return buildStar();
+  var logo = mk('img', 'turning-logo');
+  logo.src = logoSrc();
+  logo.alt = '';
+  setTimeout(startLogoTurn, 0);
+  return logo;
+}
+
+function startChatLogo(aiNode) {
+  if (aiNode.classList.contains('code-turn')) return;
+  aiNode.classList.add('working');
+  startLogoTurn();
+  var timer = setInterval(function() {
+    if (isGenerating && aiNode.isConnected) return;
+    clearInterval(timer);
+    aiNode.classList.remove('working');
+  }, 150);
+}
+
+// HyperFlux Code's star: 8 steps of 125 ms, then a 0.4 s rest. [shape, height in px].
 var STAR_STEPS = [['\u00b7', 2], ['\u2722', 2], ['\u2736', -3], ['\u273b', -3], ['\u273d', 2], ['\u273b', -3], ['\u2736', -3], ['\u2722', 2], ['\u00b7', 2]];
 var STAR_STEP_MS = 125, STAR_REST_MS = 400;
 var STAR_CYCLE_MS = 8 * STAR_STEP_MS + STAR_REST_MS;
@@ -4905,6 +4951,7 @@ function drawStars() {
 }
 
 function startCodeSpinner(aiNode) {
+  if (!aiNode.classList.contains('code-turn')) return;
   var card = aiNode.querySelector('.a-card');
   if (!card) return;
   var line = mk('div', 'code-spinner');
@@ -5254,10 +5301,20 @@ var LOOKUP_ASKING = /\?|^\s*(?:what|who|when|where|which|why|how|is|are|does|do|
 var LOOKUP_NOT = /```|[{}]|\b(?:i'm|i am|i feel|def|import|function|traceback|stack trace|syntax error|compile[rd]?|pip install|script|code|regex|poem|story|essay|translate)\b/i;
 var DENIES_IT_EXISTS = /\b(?:(?:does|do|did)(?:n't| not)(?: \w+){0,2} exist|(?:is|are|was|has|have)(?:n't| not)(?: \w+){0,2} (?:released|announced|launched|available|out yet)|no such (?:thing|product|version|game|model)|no official (?:information|record|announcement|release)|(?:not|n't) (?:aware of|familiar with)|hypothetical|unreleased)\b/i;
 
+// How good, how expensive or how comparable a named product is. Mirrors asks_about_product.
+var PRODUCT_ASK = /\b(?:any good|worth (?:it|buying|getting|the (?:money|price|upgrade))|should i (?:buy|get|upgrade)|how much (?:is|are|does|do|for)|price of|cost of|reviews?|(?:is|are) .{1,60} good)\b/i;
+var PRODUCT_COMPARE = /\b(?:vs|versus|better than|compared? (?:to|with)|difference between|or)\b/i;
+var PRODUCT_BRAND = /\b(?:nvidia|geforce|radeon|amd|intel|apple|macbook|airpods|samsung|sony|nintendo|microsoft|google|xiaomi|redmi|oppo|vivo|huawei|honor|oneplus|realme|lg|asus|acer|lenovo|dell|msi|razer|logitech|bose|jbl|anker|dyson|tesla|byd|garmin|gopro|dji|kindle|fitbit|steam deck)\b/i;
+var PRODUCT_NAME = /\S\s+[A-Z][a-z][\w-]+/;
+function asksAboutProduct(text) {
+  if (PRODUCT_BRAND.test(text)) return PRODUCT_ASK.test(text) || PRODUCT_COMPARE.test(text);
+  return PRODUCT_ASK.test(text) && PRODUCT_NAME.test(text);
+}
+
 function looksUpFirst(question) {
   var text = String(question || '').replace(/\u2019/g, "'");
   if (text.length > 600 || !LOOKUP_ASKING.test(text) || LOOKUP_NOT.test(text)) return false;
-  return KNOWN_VERSION.test(text) || NAMED_VERSION.test(text) || ABOUT_NOW.test(text);
+  return KNOWN_VERSION.test(text) || NAMED_VERSION.test(text) || ABOUT_NOW.test(text) || asksAboutProduct(text);
 }
 
 // "I will search for that", with no search. Mirrors _PROMISES_SEARCH in research.py.
@@ -6872,6 +6929,7 @@ var HF = (function(){
       markCodeTurn(aiNode, requestModel, attachment);
       feed.appendChild(aiNode);
       startCodeSpinner(aiNode);
+      startChatLogo(aiNode);
       feed.scrollTop = feed.scrollHeight;
 
       try {

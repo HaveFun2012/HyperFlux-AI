@@ -19,8 +19,8 @@ SETTINGS_FILE = assets.APP_DATA / "performance.json"
 MODES = ("auto", "chat", "pictures")
 LAYER_MODES = ("auto", "speed")
 # "More speed" forces this many layers onto the card, but only in the one setup it was measured in
-# (about 44% faster writing than the 22 layers autofit chose, using 3.4 of 4 GB): the recommended
-# Unsloth E4B, a 4 GB NVIDIA card, the vision file off the card and a context of 8K or less.
+# (about 44% faster writing than the 22 layers autofit chose, using 3.4 of 4 GB): Unsloth's
+# Gemma 4 E4B, a 4 GB NVIDIA card, the vision file off the card and a context of 8K or less.
 SPEED_LAYERS = 36
 SPEED_MAX_CONTEXT = 8192
 SPEED_MIN_GPU_MB = 3900
@@ -99,7 +99,7 @@ def vision_on_cpu(mode, vram_mb):
 def speed_blocker(settings, has_vision, vram_mb, tuned_model):
     """Why "More speed" can't be used right now ('' when it can)."""
     if not tuned_model:
-        return "it was only tested with the recommended Unsloth Gemma 4 E4B"
+        return "it was only tested with Unsloth's Gemma 4 E4B (Q4_K_XL)"
     if vram_mb is None or not SPEED_MIN_GPU_MB <= vram_mb <= SMALL_GPU_MB:
         return "it was only tested on a 4 GB NVIDIA graphics card"
     if has_vision and not vision_on_cpu(settings["pictures"], vram_mb):

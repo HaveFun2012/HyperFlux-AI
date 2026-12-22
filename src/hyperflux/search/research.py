@@ -847,12 +847,31 @@ _LOOKUP_NOT = re.compile(
 _DENIES_IT_EXISTS = re.compile(
     r"\b(?:(?:does|do|did)(?:n't| not)(?: \w+){0,2} exist|(?:is|are|was|has|have)(?:n't| not)(?: \w+){0,2} (?:released|announced|launched|available|out yet)|no such (?:thing|product|version|game|model)|no official (?:information|record|announcement|release)|(?:not|n't) (?:aware of|familiar with)|hypothetical|unreleased)\b", re.IGNORECASE)
 
+# Is a named product good, worth it, how much, or better than another: asked about a made-up "Shield TV Ultra",
+# the model described the Pro without a word. With the results in front of it, it can see which names exist.
+_PRODUCT_ASK = re.compile(
+    r"\b(?:any good|worth (?:it|buying|getting|the (?:money|price|upgrade))|should i (?:buy|get|upgrade)|how much (?:is|are|does|do|for)|price of|cost of|reviews?|(?:is|are) .{1,60} good)\b", re.IGNORECASE)
+_PRODUCT_COMPARE = re.compile(
+    r"\b(?:vs|versus|better than|compared? (?:to|with)|difference between|or)\b", re.IGNORECASE)
+_PRODUCT_BRAND = re.compile(
+    r"\b(?:nvidia|geforce|radeon|amd|intel|apple|macbook|airpods|samsung|sony|nintendo|microsoft|google|xiaomi|redmi|oppo|vivo|huawei|honor|oneplus|realme|lg|asus|acer|lenovo|dell|msi|razer|logitech|bose|jbl|anker|dyson|tesla|byd|garmin|gopro|dji|kindle|fitbit|steam deck)\b", re.IGNORECASE)
+_PRODUCT_NAME = re.compile(
+    r"\S\s+[A-Z][a-z][\w-]+")
+
+
+def asks_about_product(text):
+    """Is this about how good, how expensive or how comparable a named product is?"""
+    if _PRODUCT_BRAND.search(text):
+        return bool(_PRODUCT_ASK.search(text) or _PRODUCT_COMPARE.search(text))
+    return bool(_PRODUCT_ASK.search(text) and _PRODUCT_NAME.search(text))
+
 
 def looks_up_first(question):
     text = str(question or "").replace("\u2019", "'")
     if len(text) > 600 or not _LOOKUP_ASKING.search(text) or _LOOKUP_NOT.search(text):
         return False
-    return bool(_KNOWN_VERSION.search(text) or _NAMED_VERSION.search(text) or _ABOUT_NOW.search(text))
+    return bool(_KNOWN_VERSION.search(text) or _NAMED_VERSION.search(text) or _ABOUT_NOW.search(text)
+                or asks_about_product(text))
 
 
 # "I will search for that", with no search. Keep in step with PROMISES_SEARCH in HyperFlux Web.html.
