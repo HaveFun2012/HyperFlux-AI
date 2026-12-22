@@ -3,12 +3,14 @@
 import json
 import re
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from hyperflux.core import models, tools
+from hyperflux.core import models, prompts, tools
 from hyperflux.core.engine import HyperFluxEngine
-from hyperflux.core.prompts import asks_for_a_choice, build_gemma4_prompt
+from hyperflux.core.models import ENOUGH_NOTE
+from hyperflux.core.prompts import asks_for_a_choice, build_gemma4_prompt, date_line
 from hyperflux.search import research
 
 PAGE = (Path(__file__).resolve().parents[1] / "web" / "HyperFlux Web.html").read_text(encoding="utf-8")
@@ -148,7 +150,7 @@ class EngineToolTests(unittest.TestCase):
         self.assertEqual(len(self.engine.chat_history), 2)
 
     def test_no_call_means_no_search(self):
-        self.ask("What is the latest on photosynthesis?", "Plants turn light into sugar.")
+        self.ask("How does photosynthesis work?", "Plants turn light into sugar.")
         self.search.assert_not_called()
 
     def test_at_most_two_uses(self):
@@ -165,16 +167,64 @@ class EngineToolTests(unittest.TestCase):
         self.assertIn("pity", self.search.call_args.args[1][0].lower())
 
     def test_backup_when_the_answer_says_it_was_not_checked(self):
-        reply = self.ask("What is the latest Minecraft version?", "I don't have access to real-time information.", "It is 26.2.")
+        reply = self.ask("What is the price of gold today?", "I don't have access to real-time information.", "It is 26.2.")
         self.assertEqual(reply, "It is 26.2.")
         self.search.assert_called_once()
         self.assertEqual(len(self.engine.chat_history), 1)
 
     def test_a_promise_to_search_becomes_a_search(self):
-        reply = self.ask("How much is the iPhone 17 Pro in Malaysia?", "**Searching for Price**\nI will search for it.", "RM5,499.")
+        reply = self.ask("How much is an iPhone Pro in Malaysia?", "**Searching for Price**\nI will search for it.", "RM5,499.")
         self.assertEqual(reply, "RM5,499.")
         self.search.assert_called_once()
         self.assertFalse(research.needs_backup_search("Explain binary search", "Let me explain how it halves the list."))
+
+    def test_a_named_version_is_searched_before_the_answer(self):
+        self.assertEqual(self.ask("What is DLSS 5?", "It is new [1].").split("\n")[0], "It is new [1].")
+        self.search.assert_called_once()
+        self.assertIn("90 wishes", self.prompts[0])  # the results were there from the first round
+
+    def test_what_is_looked_up_first(self):
+        for question in ("What is DLSS 5?", "is dlss 5 real?", "Is the RTX 5090 good?", "Tell me about GPT-6",
+                         "Is 8GB of VRAM enough for the games people are playing right now?",
+                         "What's the latest Minecraft version?", "Is GTA 6 out yet?", "What is FSR 4"):
+            self.assertTrue(research.looks_up_first(question), question)
+        for question in ("Is 8GB of VRAM enough?", "What is 5 + 5?", "How do I open settings in Windows 11?",
+                         "I'm sad right now, what should I do?", "Why does UTF-8 exist?", "Is RM 50 a lot?",
+                         "Write a poem about the latest snow", "Fix this code: print(GPT 5)?", "How do I boil eggs?",
+                         "When did WW2 end?", "Hello", "I like my RTX 3060"):
+            self.assertFalse(research.looks_up_first(question), question)
+
+    def test_saying_something_does_not_exist_is_checked(self):
+        for answer in ("DLSS Five does not exist.", "There is no such product.", "It hasn't been officially released yet.",
+                       "I'm not aware of a Foo Bar."):
+            self.assertTrue(research.needs_backup_search("What about Nvidia Foo?", answer), answer)
+        self.assertFalse(research.needs_backup_search("do ghosts exist", "They do not exist."))
+        self.assertFalse(research.needs_backup_search("What is Nvidia Foo?", "It is a graphics card."))
+
+    def test_the_date_line_says_how_old_the_model_is(self):
+        december = datetime(2026, 12, 22)
+        for name in ("gemma-4-E4B-it-Q4", "NVIDIA-Nemotron-3.5-Bolt-E4B"):
+            self.assertIn("ends around January 2025, about 23 months ago", date_line(name, december))
+        self.assertIn("a year or more", date_line("qwen3-4b", december))
+
+    def test_a_lone_bracket_is_not_shown_while_streaming(self):
+        shown = []
+        def generate(payload, on_token):
+            for part in ("<", "Hi", " a <", " b"):
+                on_token(part)
+            return "<Hi a < b", "stop"
+        with patch("hyperflux.core.kobold.stream_generate", side_effect=generate):
+            self.engine.query_local_llm("Hello", token_callback=shown.append)
+        self.assertFalse([text for text in shown if text.endswith("<")], shown)
+
+    def test_the_page_uses_the_same_rules(self):
+        for name in ("KNOWN_VERSION", "NAMED_VERSION", "ABOUT_NOW", "LOOKUP_ASKING", "LOOKUP_NOT", "DENIES_IT_EXISTS"):
+            pattern = getattr(research, "_" + name)
+            flag = "i" if pattern.flags & re.IGNORECASE else ""
+            self.assertIn(f"var {name} = /{pattern.pattern}/{flag};", PAGE)
+        self.assertIn(f"var ENOUGH_QUESTION = /{prompts._ENOUGH_QUESTION.pattern}/i;", PAGE)
+        self.assertIn(f"var ENOUGH_NOTE = {json.dumps(ENOUGH_NOTE)};", PAGE)
+        self.assertIn(f"var KNOWLEDGE_ENDS = {json.dumps(prompts.KNOWLEDGE_ENDS)};", PAGE)
 
     def test_search_command_always_searches(self):
         self.ask("/search genshin pity", "90 wishes.")

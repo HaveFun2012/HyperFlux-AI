@@ -92,6 +92,35 @@ _CHOICE_QUESTION = re.compile(
     r"(?:better|best) (?:for|to|option|choice)|recommend|help me (?:choose|pick|decide))\b", re.IGNORECASE)
 
 
+_ENOUGH_QUESTION = re.compile(
+    r"\b(?:enough|worth (?:it|buying|getting)|still (?:good|fine|ok(?:ay)?)|good for|can (?:it|my|a|an|the) .{1,60} (?:run|handle|play))\b", re.IGNORECASE)
+
+
+def asks_if_enough(user_input):
+    return bool(_ENOUGH_QUESTION.search(str(user_input)))
+
+
+# Where a model's knowledge ends (year, month), by a part of its name: from published model information,
+# never from asking the model, which guesses. Bolt is Gemma 4 E4B with extra training on top, so its facts
+# are as old. Mirrors KNOWLEDGE_ENDS in HyperFlux Web.html.
+KNOWLEDGE_ENDS = {"gemma-4": [2025, 1], "gemma 4": [2025, 1], "gemma4": [2025, 1], "nemotron-3.5-bolt": [2025, 1]}
+
+
+def date_line(model_name, today=None):
+    """Today's date, and how old the model's knowledge is next to it."""
+    today = today or datetime.now().astimezone()
+    text = f"Today is {today.strftime('%A, %B %d, %Y')}. "
+    ends = next((ends for key, ends in KNOWLEDGE_ENDS.items() if key in str(model_name).lower()), None)
+    if ends:
+        months = (today.year - ends[0]) * 12 + today.month - ends[1]
+        month = datetime(ends[0], ends[1], 1).strftime("%B %Y")
+        text += f"What you know ends around {month}, about {months} months ago. "
+    else:
+        text += "What you know is out of date, probably by a year or more. "
+    return text + ("Newer things exist that you have never heard of, so search before saying that something "
+                   "doesn't exist or isn't out yet.")
+
+
 def asks_for_a_choice(user_input):
     return bool(_CHOICE_QUESTION.search(str(user_input)))
 
@@ -253,11 +282,12 @@ def build_system_instruction(capabilities, model_id=DEFAULT_MODEL, persona=DEFAU
     style = "\n".join(f"- {rule}" for rule in model["style"] + persona_rules(persona) + COMMON_STYLE)
     examples = style_examples(model_id)
     custom = custom_instructions_block(custom_instructions)
-    today = datetime.now().astimezone().strftime("%A, %B %d, %Y")
+    today = date_line(capabilities.get("underlying_model", ""))
     return f"""
 You are HyperFlux, a local assistant app. You are running in its terminal app, which is made for
 coding: the user reads their code files into the chat (with @file, /read, /review, /explain, /fix
-or /tests) and asks about them. Today is {today}.
+or /tests) and asks about them.
+{today}
 {model_lineup()} The active model is {model["name"]}.
 
 You are the HyperFlux assistant application, not the underlying language model.

@@ -56,6 +56,16 @@ class FindPathsTests(_Folder):
 
 
 class FlowTests(_Folder):
+    def test_files_share_the_room_the_conversation_has(self):
+        paths_ = [self.folder / "a.txt", self.folder / "b.txt"]
+        for path in paths_:
+            path.write_text("x" * 20000)
+        def sizes(text, **limit):
+            return [entry["content"].count("x") for entry in self.files.read(text, **limit)]
+        self.assertEqual(sizes(str(paths_[0])), [12000])
+        self.assertEqual(sizes(f'"{paths_[0]}" and "{paths_[1]}"'), [6000, 6000])
+        self.assertEqual(sizes(str(paths_[0]), limit=3000), [3000])
+
     def test_a_missing_file_is_reported_and_can_be_created_after_a_click(self):
         target = self.folder / "2.py"
         [entry] = self.files.read(f"build a calculator into {target}")

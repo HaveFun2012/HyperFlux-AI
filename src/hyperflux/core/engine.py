@@ -23,6 +23,7 @@ from hyperflux.core.models import (
     DEFAULT_PERSONA,
     MAX_CUSTOM_INSTRUCTIONS,
     CHOICE_NOTE,
+    ENOUGH_NOTE,
     PERSONAS,
     TERMINAL_DEFAULT_MODEL,
     get_model,
@@ -31,6 +32,7 @@ from hyperflux.core.models import (
 from hyperflux.core.prompts import (
     MATH_INSTRUCTIONS,
     asks_for_a_choice,
+    asks_if_enough,
     build_capabilities,
     build_system_instruction,
     build_gemma4_prompt,
@@ -286,6 +288,8 @@ class HyperFluxEngine:
             system_instruction += "\n\n" + hint
         if asks_for_a_choice(intent) and not get_model(model_id).get("code"):
             system_instruction += "\n\n" + CHOICE_NOTE
+        if asks_if_enough(intent) and not get_model(model_id).get("code"):
+            system_instruction += "\n\n" + ENOUGH_NOTE
         full_context_prompt = self._build_context_prompt(
             system_instruction, user_prompt, thinking_enabled
         )
@@ -320,7 +324,7 @@ class HyperFluxEngine:
                 def on_token(token):
                     nonlocal thought_seconds
                     collected.append(token)
-                    partial_response = "".join(collected)
+                    partial_response = re.sub(r"<$", "", "".join(collected))  # may start a hidden marker
                     thinking, answer, thinking_done = kobold.split_thinking(partial_response)
                     if not thinking_enabled:
                         thinking = ""
@@ -509,7 +513,9 @@ class HyperFluxEngine:
         final_prompt = user_input
         if routing.is_math_request(low_input):
             final_prompt += MATH_INSTRUCTIONS
-        answer = self.query_local_llm(final_prompt, token_callback=token_callback, quiet=quiet)
+        # A named version or "right now" is looked up first: the model's memory of it is old.
+        first = search_text.optimize_search_query(user_input) if research.looks_up_first(user_input) else None
+        answer = self.query_local_llm(final_prompt, search_for=first, token_callback=token_callback, quiet=quiet)
         # Backup: it clearly needed a lookup and the answer admits nothing was checked.
         if not self.last_sources and research.needs_backup_search(user_input, answer) and self.chat_history:
             self.chat_history.pop()

@@ -68,6 +68,8 @@ COMMON_STYLE = [
     "Don't make up facts, quotes or sources.",
     "Put each row of a Markdown table on its own line, with the same number of cells.",
 ]
+# Added only to a message that asks whether something is good enough. Mirrored in HyperFlux Web.html.
+ENOUGH_NOTE = "Be honest about the limits as well as the good news: say in which cases it falls short and what to do then."
 # Added only to a message that asks what to choose. Keep in step with CHOICE_NOTE in HyperFlux Web.html.
 CHOICE_NOTE = "The user is choosing: say plainly which one suits them and why, and what would change that."
 

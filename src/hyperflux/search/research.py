@@ -829,6 +829,32 @@ _ADMITS_NOT_CHECKING = re.compile(
     r"(?:out of date|outdated|changed)|as of my (?:last|latest))", re.IGNORECASE)
 
 
+# ----- things the model can't know ------------------------------------------------------------------
+# A small model is sure of its old memory: asked about DLSS 5 it said there is no such thing. So these are
+# looked up by HyperFlux before it answers, whichever model is loaded. Kept narrow on purpose: a question
+# about a named version ("DLSS 5", "RTX 5090") or about now ("right now", "latest"), not about code or the
+# user. Everything else is the model's choice. Mirrored in HyperFlux Web.html (tests check the patterns).
+_KNOWN_VERSION = re.compile(
+    r"\b(?:dlss|fsr|xess|rtx|gtx|iphone|ipad|galaxy|pixel|playstation|ps|xbox|nintendo switch|gta|windows(?! ?(?:7|8|10|11)\b)|android|ios|macos|gpt|gemini|claude|llama|qwen|gemma|deepseek|ryzen|directx|unreal engine|snapdragon)[ -]?(?:[a-z]{1,2} ?)?\d+(?:\.\d+)*\b", re.IGNORECASE)
+_NAMED_VERSION = re.compile(
+    r"\b(?!(?:RM|USD|MYR|SGD|EUR|GBP|MP|UTF|ISO|SHA|AES|COVID|WW|AM|PM|KB|MB|GB|TB|HZ|MHZ|GHZ|KM|CM|MM|KG|BC|AD|HTTP|HTML|CSS|RFC|SPM|PT)[ -]?\d)[A-Z]{2,}[ -]?\d{1,4}(?:\.\d+)*\b")
+_ABOUT_NOW = re.compile(
+    r"\b(?:right now|nowadays|these days|currently|at the moment|latest|newest|this (?:month|year)|in 20(?:2[5-9]|[3-9]\d)|release date|(?:out|released|available) yet|come out|coming out)\b", re.IGNORECASE)
+_LOOKUP_ASKING = re.compile(
+    r"\?|^\s*(?:what|who|when|where|which|why|how|is|are|does|do|did|can|will|has|have|should|tell me|explain|compare)\b", re.IGNORECASE)
+_LOOKUP_NOT = re.compile(
+    r"```|[{}]|\b(?:i'm|i am|i feel|def|import|function|traceback|stack trace|syntax error|compile[rd]?|pip install|script|code|regex|poem|story|essay|translate)\b", re.IGNORECASE)
+_DENIES_IT_EXISTS = re.compile(
+    r"\b(?:(?:does|do|did)(?:n't| not)(?: \w+){0,2} exist|(?:is|are|was|has|have)(?:n't| not)(?: \w+){0,2} (?:released|announced|launched|available|out yet)|no such (?:thing|product|version|game|model)|no official (?:information|record|announcement|release)|(?:not|n't) (?:aware of|familiar with)|hypothetical|unreleased)\b", re.IGNORECASE)
+
+
+def looks_up_first(question):
+    text = str(question or "").replace("\u2019", "'")
+    if len(text) > 600 or not _LOOKUP_ASKING.search(text) or _LOOKUP_NOT.search(text):
+        return False
+    return bool(_KNOWN_VERSION.search(text) or _NAMED_VERSION.search(text) or _ABOUT_NOW.search(text))
+
+
 # "I will search for that", with no search. Keep in step with PROMISES_SEARCH in HyperFlux Web.html.
 _PROMISES_SEARCH = re.compile(
     r"\b(?:i(?:'ll| will| need to|'m going to| am going to)|let me) (?:now |first |quickly )?"
@@ -840,6 +866,10 @@ def needs_backup_search(question, answer):
     answer itself says it wasn't checked."""
     answer = str(answer or "").replace("\u2019", "'")
     if len(answer) < 400 and _PROMISES_SEARCH.search(answer):
+        return True
+    # "X doesn't exist" about something with a name: check before the user is told that.
+    if _DENIES_IT_EXISTS.search(answer[:600]) and re.search(r"\S\s+[A-Z]\w|[A-Z]{2,}|\d", str(question)) \
+            and not _LOOKUP_NOT.search(str(question)):
         return True
     return search_need(question) == "yes" and bool(_ADMITS_NOT_CHECKING.search(answer))
 

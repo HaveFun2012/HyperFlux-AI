@@ -19,6 +19,7 @@ import requests
 
 from hyperflux.core import tools
 from hyperflux.desktop import ocr, sound, video
+from hyperflux.desktop.files import READ_CHARS
 from hyperflux.paths import BRIDGE_TOKEN_PATH, KOBOLD_LOG_PATH
 from hyperflux.search import research
 
@@ -514,7 +515,9 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         files = self.file_manager
         if route == "/files/read":
             recent = data.get("recent") if isinstance(data.get("recent"), list) else []
-            self._send_json(200, {"files": files.read(str(data.get("text", ""))[:8192], recent)})
+            limit = data.get("limit")
+            self._send_json(200, {"files": files.read(
+                str(data.get("text", ""))[:8192], recent, limit if type(limit) is int else READ_CHARS)})
         elif route == "/files/run":
             paths = data.get("paths") if isinstance(data.get("paths"), list) else []
             self._send_json(200, files.run(data.get("path"), data.get("input", ""), paths))

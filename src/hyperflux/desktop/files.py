@@ -20,7 +20,7 @@ from hyperflux.core import edits, runner
 from hyperflux.core.commands import load_text_file
 
 MAX_FILES = 3  # files read for one message
-READ_CHARS = 14000  # about 4,000 tokens: what a file may take of an 8K conversation
+READ_CHARS = 12000  # shared by the files of one message: what fits an 8K conversation with room to answer
 _PATH_START = re.compile(r'"([A-Za-z]:[\\/][^"\r\n]+)"|(?<![\w/\\])([A-Za-z]:[\\/][^\s"<>|*?]*)')
 _TRAILING = ".,;:!?)]}'`"
 _FILE_NAME = re.compile(r"[\\/][^\\/ ]*\.\w{1,10}$")  # ends in a name with an extension, no spaces after
@@ -78,9 +78,11 @@ class DesktopFiles:
         self._applied = {}  # proposal id -> history entry, for Undo
         self._lock = threading.Lock()
 
-    def read(self, text, recent=()):
-        """Read the files a message names (or, if it names none, the ones the chat used last)."""
+    def read(self, text, recent=(), limit=READ_CHARS):
+        """Read the files a message names (or, if it names none, the ones the chat used last).
+        limit: characters for all of them together (less with a small conversation memory)."""
         named = find_named_paths(text) or [path for path in recent if isinstance(path, str)][:MAX_FILES]
+        share = max(2000, min(int(limit), READ_CHARS) // max(1, len(named)))
         results = []
         with self._lock:
             for typed in named:
@@ -88,7 +90,7 @@ class DesktopFiles:
                 entry = {"path": str(path), "name": path.name, "exists": False, "content": "",
                          "truncated": False, "lines": 0, "problem": "", "creatable": False}
                 if path.is_file():
-                    content, truncated, problem = load_text_file(path, READ_CHARS)
+                    content, truncated, problem = load_text_file(path, share)
                     entry.update(exists=True, content=content, truncated=truncated, problem=problem)
                     if not problem:
                         edits.remember_read(self, path)
