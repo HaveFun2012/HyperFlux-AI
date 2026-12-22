@@ -52,6 +52,8 @@ class LocalModelListTests(unittest.TestCase):
             with patch.object(runtime_assets, "find_gguf_models", return_value=[]):
                 models = runtime_assets.describe_local_models(str(active))
         self.assertEqual([m["name"] for m in models], ["model", "Gemma 4 E4B"])
+        # What it is built on, so a Gemma 4 model under another name still gets Gemma's format.
+        self.assertEqual([m["architecture"] for m in models], ["", "gemma4"])
 
     def test_renamed_official_model_is_recognised_by_its_size(self):
         with tempfile.TemporaryDirectory() as directory:

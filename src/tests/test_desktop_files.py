@@ -32,7 +32,7 @@ class _Folder(unittest.TestCase):
         backups = mock.patch.object(paths, "EDIT_BACKUP_DIR", self.folder / "backups")
         backups.start()
         self.addCleanup(backups.stop)
-        self.files = DesktopFiles()
+        self.files = DesktopFiles(confirm_run=lambda *details: True)
 
 
 class FindPathsTests(_Folder):

@@ -51,11 +51,12 @@ def save_settings(settings):
     SETTINGS_FILE.write_text(json.dumps(settings), encoding="utf-8")
 
 
-def gpu_memory_mb():
-    """The biggest NVIDIA card's memory in MB, or None (no NVIDIA card, or it can't be asked)."""
+def gpu_memory_mb(what="total"):
+    """The biggest NVIDIA card's memory in MB ("total", or "used" right now), or None (no NVIDIA
+    card, or it can't be asked)."""
     try:
         output = subprocess.run(
-            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            ["nvidia-smi", f"--query-gpu=memory.{what}", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=10,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             cwd=os.environ.get("SystemRoot"),  # never pick up a program from the working folder
@@ -63,6 +64,26 @@ def gpu_memory_mb():
         return max(int(line) for line in output.split() if line.strip())
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+class MemoryRelease:
+    """Has the graphics card given back a stopped server's memory? Windows frees it a moment after
+    the process ends; a model loaded before that finds the card full and puts layers on the processor.
+    done() is asked again and again: True once the memory in use has stopped falling."""
+
+    STEADY_MB = 40
+
+    def __init__(self, read=lambda: gpu_memory_mb("used")):
+        self._read = read
+        self._last = None
+
+    def done(self):
+        used = self._read()
+        if used is None:
+            return True  # not an NVIDIA card: nothing to measure
+        steady = self._last is not None and self._last - used < self.STEADY_MB
+        self._last = used
+        return steady
 
 
 def vision_on_cpu(mode, vram_mb):

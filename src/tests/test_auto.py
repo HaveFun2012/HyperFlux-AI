@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from hyperflux.core.auto import pick_model
 from hyperflux.core.engine import HyperFluxEngine
-from hyperflux.core.models import CODE_THINKING_GUIDANCE, REALITY_CHECK, THINKING_GUIDANCE
+from hyperflux.core.models import CODE_THINKING_GUIDANCE, THINKING_GUIDANCE
 from hyperflux.core.prompts import REALITY_CHECK_HINT
 from tests.test_models import _Stream
 
@@ -88,7 +88,6 @@ class AutoTests(unittest.TestCase):
         self.assertIn(CODE_THINKING_GUIDANCE, prompt)
         self.assertNotIn(THINKING_GUIDANCE, prompt)
         self.assertNotIn(REALITY_CHECK_HINT, prompt)
-        self.assertNotIn(REALITY_CHECK, prompt)
         engine.thinking_enabled = False  # a "riddle" doesn't force Cipher to think
         self.assertNotIn("<|think|>", self._prompt(engine, "Here is a riddle: what happens if I run this?")["prompt"])
         engine.model_id = "apex2"  # the other models keep their own thinking and checks

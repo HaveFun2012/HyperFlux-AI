@@ -111,5 +111,13 @@ class ReloadTests(unittest.TestCase):
             server.server_close()
 
 
+class MemoryReleaseTests(unittest.TestCase):
+    def test_waits_until_the_card_stops_giving_memory_back(self):
+        readings = iter([3600, 2000, 400, 390])
+        release = performance.MemoryRelease(read=lambda: next(readings))
+        self.assertEqual([release.done() for _ in range(4)], [False, False, False, True])
+        self.assertTrue(performance.MemoryRelease(read=lambda: None).done())  # not an NVIDIA card
+
+
 if __name__ == "__main__":
     unittest.main()

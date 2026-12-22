@@ -26,9 +26,34 @@ class RunnerTests(unittest.TestCase):
     def seen(self, path=None):
         edits.remember_read(self.engine, path or self.file)
 
+    def yes(self, path, typed=""):
+        return runner.approve(self.engine, path, typed, lambda *details: True)
+
+    def test_nothing_runs_without_a_yes(self):
+        self.seen()
+        self.file.write_text("open('ran.txt', 'w').write('x')\n")
+        self.seen()
+        ran = self.folder / "ran.txt"
+        no = runner.approve(self.engine, self.file, "", lambda *details: False)
+        for approval in (None, True, no):
+            self.assertIn("didn't approve", runner.run_file(self.engine, self.file, approval=approval)["problem"])
+        self.assertFalse(ran.exists())
+        yes = self.yes(self.file)
+        self.assertIn("didn't approve", runner.run_file(self.engine, self.file, "other input", approval=yes)["problem"])
+        yes = self.yes(self.file)
+        self.assertEqual(runner.run_file(self.engine, self.file, approval=yes)["problem"], "")
+        self.assertTrue(ran.exists())
+        # One yes is one run.
+        self.assertIn("didn't approve", runner.run_file(self.engine, self.file, approval=yes)["problem"])
+
+    def test_the_desktop_never_runs_a_file_unless_the_window_said_yes(self):
+        files = DesktopFiles()
+        files.read(str(self.file))
+        self.assertIn("didn't approve", files.run(str(self.file), "1\n2", [str(self.file)])["problem"])
+
     def test_runs_with_the_input_typed_and_shows_the_output(self):
         self.seen()
-        result = runner.run_file(self.engine, self.file, "3\n4")
+        result = runner.run_file(self.engine, self.file, "3\n4", approval=self.yes(self.file, "3\n4"))
         self.assertEqual((result["problem"], result["exit_code"], result["timed_out"]), ("", 0, False))
         self.assertIn("Sum: 7.0", result["output"])
         self.assertEqual(result["command"], "python calc.py")
@@ -39,7 +64,7 @@ class RunnerTests(unittest.TestCase):
         endless.write_text("while True:\n    pass\n")
         self.seen(endless)
         started = time.monotonic()
-        result = runner.run_file(self.engine, endless, time_limit=2)
+        result = runner.run_file(self.engine, endless, time_limit=2, approval=self.yes(endless))
         self.assertTrue(result["timed_out"])
         self.assertLess(time.monotonic() - started, 10)
         self.assertIn("Stopped after", runner.summary(result))
@@ -73,7 +98,7 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("HyperFlux ran python calc.py", self.engine.chat_history[-1]["assistant"])
 
     def test_desktop_runs_only_this_chats_files(self):
-        files = DesktopFiles()
+        files = DesktopFiles(confirm_run=lambda *details: True)
         files.read(str(self.file))
         self.assertIn("isn't part of this chat", files.run(str(self.file), "", [])["problem"])
         result = files.run(str(self.file), "2\n5", [str(self.file)])

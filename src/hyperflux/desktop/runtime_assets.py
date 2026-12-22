@@ -261,7 +261,24 @@ _GGUF_SCALARS = {0: "B", 1: "b", 2: "H", 3: "h", 4: "I", 5: "i", 6: "f", 7: "?",
 
 
 def gguf_model_name(path):
-    """The model name stored in a GGUF file's header (e.g. "Gemma 4 E4B"), or None.
+    """The model name stored in a GGUF file's header (e.g. "Gemma 4 E4B"), or None."""
+    found = _gguf_general(path)
+    name = found.get("general.basename") or found.get("general.name")
+    if not name:
+        return None
+    # "Gemma-4-E4B-It" -> "Gemma 4 E4B"
+    name = re.sub(r"[-_]+", " ", name).strip()
+    name = re.sub(r"\s+(?:it|instruct|chat)$", "", name, flags=re.IGNORECASE)
+    return name or None
+
+
+def gguf_architecture(path):
+    """What a model is built on ("gemma4", "qwen3"...), whatever its name says, or ''."""
+    return _gguf_general(path).get("general.architecture", "")
+
+
+def _gguf_general(path):
+    """The general.* texts of a GGUF header; {} if the file can't be read.
 
     Reads only the first metadata entries; the general.* keys come before the
     large tokenizer tables, so this stops long before the model weights.
@@ -287,7 +304,7 @@ def gguf_model_name(path):
     try:
         with open(path, "rb") as source:
             if source.read(4) != b"GGUF":
-                return None
+                return {}
             read(source, "I")  # version
             read(source, "Q")  # tensor count
             for _ in range(min(read(source, "Q"), 64)):
@@ -298,7 +315,7 @@ def gguf_model_name(path):
                 kind = read(source, "I")
                 if not key.startswith("general."):
                     break  # past the general.* block
-                if kind == 8 and key in ("general.basename", "general.name"):
+                if kind == 8 and key in ("general.architecture", "general.basename", "general.name"):
                     length = read(source, "Q")
                     if length > 256:
                         break
@@ -308,14 +325,8 @@ def gguf_model_name(path):
                 else:
                     break
     except (OSError, ValueError, KeyError, struct.error):
-        return None
-    name = found.get("general.basename") or found.get("general.name")
-    if not name:
-        return None
-    # "Gemma-4-E4B-It" -> "Gemma 4 E4B"
-    name = re.sub(r"[-_]+", " ", name).strip()
-    name = re.sub(r"\s+(?:it|instruct|chat)$", "", name, flags=re.IGNORECASE)
-    return name or None
+        return {}
+    return found
 
 
 def recommended_temperature(model_path):
@@ -371,6 +382,7 @@ def describe_local_models(active_path):
             "file": path.name,
             "size_gb": round(size / 1e9, 1),
             "active": key == active_key,
+            "architecture": gguf_architecture(path),
         }
         temperature = recommended_temperature(path)
         if temperature is not None:

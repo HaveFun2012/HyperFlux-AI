@@ -5,7 +5,9 @@ Python installed on this PC, or a .js file with Node.js, built here as `python <
 `node <file>`. Only a file read, changed or created in this chat, unchanged since HyperFlux last
 saw it, outside Windows and program folders. It runs in the file's folder with no window, gets
 the input the user typed (if any), and is stopped (with anything it started) after a time limit.
-The code still runs with the user's own permissions, which is why every run needs their click.
+The code still runs with the user's own permissions, which is why every run needs their yes:
+run_file() refuses without an Approval, and only approve() makes one, by asking the user. Each
+approval is for one run of one file, exactly as it was when they said yes, with that input.
 """
 
 import os
@@ -83,6 +85,32 @@ def check_runnable(engine, path):
     return ""
 
 
+class Approval:
+    """The user's yes to one run. Made only by approve()."""
+
+    def __init__(self, path, fingerprint, stdin_text):
+        self._for = (edits.file_key(path), fingerprint, stdin_text)
+        self._used = False
+
+    def use(self, path, fingerprint, stdin_text):
+        """True once, and only for the run that was approved."""
+        valid = not self._used and self._for == (edits.file_key(path), fingerprint, stdin_text)
+        self._used = True
+        return valid
+
+
+def approve(engine, path, stdin_text, ask):
+    """Ask the user about this run. ask(command, folder, stdin_text) -> True only for a yes.
+    Returns an Approval, or None (they said no, or the file may not be run at all)."""
+    path = Path(path)
+    if check_runnable(engine, path):
+        return None
+    fingerprint = engine.opened_files[edits.file_key(path)]
+    if ask(describe_command(path), str(path.parent), stdin_text) is not True:
+        return None
+    return Approval(path, fingerprint, stdin_text)
+
+
 def describe_command(path):
     """What the user is asked to approve: the command, shown the simple way."""
     path = Path(path)
@@ -101,11 +129,16 @@ def _stop(process):
     process.kill()
 
 
-def run_file(engine, path, stdin_text="", time_limit=TIME_LIMIT):
+def run_file(engine, path, stdin_text="", time_limit=TIME_LIMIT, approval=None):
     """Run an approved file. Returns {command, folder, output, exit_code, seconds, timed_out, problem}."""
     path = Path(path)
     result = {"command": describe_command(path), "folder": str(path.parent), "output": "", "exit_code": None,
               "seconds": 0.0, "timed_out": False, "problem": check_runnable(engine, path)}
+    if not result["problem"]:
+        # The file is checked against the fingerprint here too, so it can't change after the yes.
+        if not isinstance(approval, Approval) or not approval.use(
+                path, engine.opened_files[edits.file_key(path)], stdin_text):
+            result["problem"] = "you didn't approve it"
     if result["problem"]:
         return result
     command = find_runtime(path.suffix.lower()) + [path.name]

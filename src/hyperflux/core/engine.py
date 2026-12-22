@@ -13,7 +13,7 @@ from rich.text import Text
 
 from hyperflux import paths
 from hyperflux.config import Config
-from hyperflux.core import kobold, routing
+from hyperflux.core import kobold, routing, tools
 from hyperflux.core.commands import handle_runtime_command
 from hyperflux.core.formatting import repair_collapsed_tables
 from hyperflux.core.math_solver import SafeMathSolver
@@ -22,6 +22,7 @@ from hyperflux.core.models import (
     AUTO_ID,
     DEFAULT_PERSONA,
     MAX_CUSTOM_INSTRUCTIONS,
+    CHOICE_NOTE,
     PERSONAS,
     TERMINAL_DEFAULT_MODEL,
     get_model,
@@ -29,6 +30,7 @@ from hyperflux.core.models import (
 )
 from hyperflux.core.prompts import (
     MATH_INSTRUCTIONS,
+    asks_for_a_choice,
     build_capabilities,
     build_system_instruction,
     build_gemma4_prompt,
@@ -44,12 +46,6 @@ from hyperflux.search import text as search_text
 from hyperflux.search.web_search import search_web as run_web_search
 # The terminal panel is drawn while tokens stream in (skipped when quiet=True).
 from hyperflux.terminal.ui import UI, TailLive, console
-
-_PRINTED_TOOL_CALL = re.compile(
-    r"\b(?:google_search|web_search|browser_search)\s*\.\s*(?:search|query|run)\s*\(",
-    re.IGNORECASE,
-)
-
 
 class HyperFluxEngine:
     def __init__(self):
@@ -71,6 +67,7 @@ class HyperFluxEngine:
         self.last_context_tokens = None
         self.last_generation_tps = None
         self.last_reasoning = ""
+        self.last_sources = []  # web pages behind the last answer
         self.last_thought_seconds = None
         # Toggled with /think on|off. Off by default: quick, direct answers feel instant.
         # Riddles and real-world scenarios still think (see wants_thinking); Horizon always does.
@@ -181,8 +178,15 @@ class HyperFluxEngine:
 
     # ----- model calls -------------------------------------------------------
 
-    def _remember_exchange(self, user_input, response):
-        self.chat_history.append({"user": user_input, "assistant": response})
+    def _remember_exchange(self, user_input, response, tool_text=""):
+        """tool_text: the tool calls and results behind the answer, kept for follow-up questions
+        (only the latest ones, which is what a follow-up is about)."""
+        exchange = {"user": user_input, "assistant": response}
+        if tool_text:
+            for earlier in self.chat_history:
+                earlier.pop("tools", None)
+            exchange["tools"] = tool_text
+        self.chat_history.append(exchange)
         if len(self.chat_history) > Config.MAX_MEMORY_EXCHANGES:
             self.chat_history.pop(0)
 
@@ -223,14 +227,15 @@ class HyperFluxEngine:
             text, cut = text[: int(len(text) * room / tokens * 0.97)], True
         return text, True
 
-    def _build_context_prompt(self, system_instruction, user_prompt, thinking=True):
+    def _build_context_prompt(self, system_instruction, user_prompt, thinking=True, reserve_chars=0):
         """Gemma 4 prompt with as much recent history as fits.
 
         KoboldCpp reserves max_length tokens of the context for the reply (thinking
         included), so the prompt only gets what's left.
         """
         prompt_tokens = max(512, self.max_context_length - self.reply_budget())
-        history = [(exchange["user"], exchange["assistant"]) for exchange in self.chat_history]
+        history = [(exchange["user"], exchange.get("tools", "") + exchange["assistant"])
+                   for exchange in self.chat_history]
         if has_file_body(user_prompt):
             # A new file is being read: earlier files would only muddle which one is meant.
             history = [(drop_file_bodies(user), answer) for user, answer in history]
@@ -239,19 +244,22 @@ class HyperFluxEngine:
             history,
             user_prompt,
             thinking,
-            prompt_tokens * Config.ESTIMATED_CHARS_PER_TOKEN,
+            prompt_tokens * Config.ESTIMATED_CHARS_PER_TOKEN - reserve_chars,
+            tools.declarations(),
         )
 
     def query_local_llm(
         self,
         user_prompt,
-        search_fallback: str | None = None,
+        search_for: str | None = None,
         token_callback=None,
         quiet=False,
         remember_as=None,
     ):
         """Generate a reply. token_callback receives the answer so far (never the thinking).
 
+        The model may use tools on the way (core/tools.py), at most MAX_TOOL_USES of them.
+        search_for: search the web for this first, as if the model had asked (/search, or the backup).
         remember_as: what to keep in the chat history instead of user_prompt (e.g. the
         user's question, not the long prompt with web sources).
         """
@@ -269,9 +277,15 @@ class HyperFluxEngine:
         system_instruction += "\n\n" + build_thinking_instruction(
             intent, self.thinking_enabled, model_id
         )
+        if thinking_enabled:
+            system_instruction += "\n" + tools.THINKING_NOTE
+        if re.search(r"https?://\S", intent, re.IGNORECASE):
+            system_instruction += "\n\n" + tools.LINK_NOTE
         hint = "" if get_model(model_id).get("code") else reality_check_hint(intent)
         if hint:
             system_instruction += "\n\n" + hint
+        if asks_for_a_choice(intent) and not get_model(model_id).get("code"):
+            system_instruction += "\n\n" + CHOICE_NOTE
         full_context_prompt = self._build_context_prompt(
             system_instruction, user_prompt, thinking_enabled
         )
@@ -285,7 +299,7 @@ class HyperFluxEngine:
             "temperature": self.temperature,
             "top_p": 0.95,
             "rep_penalty": 1.05,
-            "stop_sequence": ["<turn|>", "<|turn>"],
+            "stop_sequence": ["<turn|>", "<|turn>", *tools.NATIVE_STOPS],
         }
 
         try:
@@ -334,8 +348,43 @@ class HyperFluxEngine:
                 # so far back and let the model carry on, so long replies aren't cut off.
                 streamed = False
                 continuations = 0
+                transcript = ""  # what follows the prompt: raw text, tool calls and their results
+                tool_uses = 0
+                self.last_sources = []
+                tool_text = ""
+
+                def use_tool(name, arguments):
+                    """Run a tool and add its call and result to the transcript."""
+                    nonlocal transcript, tool_uses, tool_text, full_context_prompt
+                    tool_uses += 1
+                    if tool_uses > tools.MAX_TOOL_USES:
+                        result = {"text": tools.LIMIT_NOTE, "label": "", "sources": []}
+                    else:
+                        if live is not None:
+                            live.update(UI.assistant_panel("", _tool_status(name, arguments)), refresh=True)
+                        result = tools.run(name, arguments, research.question_text(intent),
+                                           [source["url"] for source in self.last_sources])
+                    if result["sources"]:
+                        self.last_sources = result["sources"]
+                    if result["label"] and not quiet:
+                        console.print(Text(f"● {result['label']}", style="dim"))
+                    used = tools.call_text(name, arguments) + tools.response_text(name, result["text"])
+                    transcript += used
+                    tool_text += used
+                    # Results need room: leave out older messages rather than cut the results.
+                    full_context_prompt = self._build_context_prompt(
+                        system_instruction, user_prompt, thinking_enabled, len(transcript))
+
                 round_payload = payload
+                if search_for:
+                    if thinking_enabled:  # the prompt opened the thought channel: close it before the call
+                        transcript = "The user wants this looked up on the web.\n<channel|>"
+                        prefix = ""
+                        collected.clear()
+                    use_tool("web_search", {"query": search_for})
+                    round_payload = {**payload, "prompt": full_context_prompt + transcript}
                 while True:
+                    round_start = len(collected)
                     text, finish_reason = kobold.stream_generate(round_payload, on_token)
                     if text is None:
                         if live is not None:
@@ -344,9 +393,30 @@ class HyperFluxEngine:
                         collected.append(text)
                     else:
                         streamed = True
+                    written = "".join(collected[round_start:])
+                    call = tools.parse_call(written) if finish_reason != "length" else None
+                    if call and tool_uses <= tools.MAX_TOOL_USES:
+                        name, arguments, start = call
+                        before = written[:start]
+                        opened = "".join(collected[:round_start]) + before
+                        if opened.rfind("<|channel>") > opened.rfind("<channel|>"):
+                            before += "\n<channel|>"  # it called from inside its thinking
+                        transcript += before
+                        # Words before a call ("Let me check") aren't part of the answer; thinking stays.
+                        thought_end = before.rfind("<channel|>")
+                        collected[round_start:] = [before[:thought_end + len("<channel|>")]] if thought_end >= 0 else []
+                        if not name:  # unreadable call: search the way the keyword rules would
+                            name, arguments = "web_search", {"query": search_text.optimize_search_query(intent)}
+                        use_tool(name, arguments)
+                        room = (self.max_context_length - 64 - math.ceil(
+                            len(full_context_prompt + transcript) / Config.ESTIMATED_CHARS_PER_TOKEN))
+                        round_payload = {**payload, "prompt": full_context_prompt + transcript,
+                                         "max_length": max(256, min(self.reply_budget(), room))}
+                        continue
+                    transcript += written
                     if finish_reason != "length" or continuations >= Config.MAX_AUTO_CONTINUE:
                         break
-                    so_far = full_context_prompt + "".join(collected)[len(prefix):]  # prompt holds the prefix
+                    so_far = full_context_prompt + transcript
                     room = (
                         self.max_context_length
                         - math.ceil(len(so_far) / Config.ESTIMATED_CHARS_PER_TOKEN)
@@ -392,11 +462,6 @@ class HyperFluxEngine:
                         "_The reply ran out of room while thinking. Raise the limit with "
                         "`/length`, or ask again._"
                     )
-                if search_fallback and _PRINTED_TOOL_CALL.search(response_text):
-                    response_text = (
-                        "I couldn't summarize the results, so here are the search "
-                        f"snippets directly:\n\n{search_fallback}"
-                    )
                 if token_callback is not None and not streamed:
                     token_callback(response_text)
                 if live is not None:
@@ -405,8 +470,11 @@ class HyperFluxEngine:
                         refresh=True,
                     )
             self.response_rendered_live = live is not None
-            self._remember_exchange(remember_as or user_prompt, response_text)
-            return response_text
+            footer = research.sources_footer(response_text, self.last_sources)
+            if footer and live is not None:
+                console.print(Markdown(footer.strip()))  # the answer itself was already shown live
+            self._remember_exchange(remember_as or user_prompt, response_text + footer, tool_text)
+            return response_text + footer
         except (requests.exceptions.RequestException, ValueError, KeyError, TypeError) as e:
             return f"[error]Pipeline Error: {str(e)}[/error]"
 
@@ -420,11 +488,11 @@ class HyperFluxEngine:
         if command_response is not None:
             return command_response
 
-        # 1. Questions that need current or specific facts: research first, then answer.
-        if research.search_need(user_input) != "no":
-            answer = self._answer_with_research(user_input, quiet, token_callback)
-            if answer is not None:
-                return answer
+        # 1. "/search ..." and "search: ..." always search.
+        if re.match(r"(?:/search\s|search:|web:)", low_input):
+            question = research.question_text(user_input)
+            return self.query_local_llm(question, search_for=search_text.optimize_search_query(question),
+                                        token_callback=token_callback, quiet=quiet)
 
         # 2. Plain arithmetic is solved locally.
         if routing.looks_like_arithmetic(low_input):
@@ -437,59 +505,22 @@ class HyperFluxEngine:
         if brain_answer is not None:
             return brain_answer
 
-        # 4. Everything else goes to the model.
+        # 4. Everything else goes to the model, which decides whether it needs a tool.
         final_prompt = user_input
         if routing.is_math_request(low_input):
             final_prompt += MATH_INSTRUCTIONS
-        return self.query_local_llm(final_prompt, token_callback=token_callback, quiet=quiet)
-
-    def _status(self, quiet, message):
-        if quiet:
-            return nullcontext()
-        return console.status(Text(message, style="brand"), spinner="dots", spinner_style="brand")
-
-    def _answer_with_research(self, user_input, quiet, token_callback):
-        """Research pipeline (see hyperflux.search.research). None = no search needed after all."""
-        question = research.question_text(user_input)
-        tried = []
-        answer = None
-        for round_number in range(1, research.MAX_ROUNDS + 1):
-            with self._status(quiet, "Deciding what to search..." if round_number == 1 else "Searching again..."):
-                planned = research.plan(user_input, force=round_number > 1, previous=list(tried))
-            if not planned["search"]:
-                return None if round_number == 1 else answer
-            tried += planned["queries"]
-            with self._status(quiet, "Searching: " + " · ".join(planned["queries"])[:90]):
-                found = research.gather_sources(question, planned["queries"])
-            if not found["sources"]:
-                if round_number < research.MAX_ROUNDS:
-                    continue
-                return answer or "[error]SEARCH ERROR: No usable search results were found.[/error]"
-            answer_prompt = research.build_answer_prompt(question, found["context"])
-            for _attempt in range(2):
-                answer = self.query_local_llm(
-                    answer_prompt,
-                    search_fallback=found["context"],
-                    token_callback=token_callback,
-                    quiet=quiet,
-                    remember_as=user_input,
-                )
-                if not research.is_echoed_queries(answer, planned["queries"]):
-                    break
-                if self.chat_history:
-                    self.chat_history.pop()  # a stale reply; ask again once
-            if answer.startswith("[error]"):
-                return answer  # no sources list under an error message
-            if not research.is_no_answer(answer) or round_number == research.MAX_ROUNDS:
-                footer = research.sources_footer(answer, found["sources"])
-                if footer and self.chat_history:
-                    self.chat_history[-1]["assistant"] = answer + footer
-                if footer and self.response_rendered_live and not quiet:
-                    console.print(Markdown(footer.strip()))  # the answer itself was already shown live
-                return answer + footer
-            if self.chat_history:
-                self.chat_history.pop()  # the "sources don't say" reply is replaced by the next round
+        answer = self.query_local_llm(final_prompt, token_callback=token_callback, quiet=quiet)
+        # Backup: it clearly needed a lookup and the answer admits nothing was checked.
+        if not self.last_sources and research.needs_backup_search(user_input, answer) and self.chat_history:
+            self.chat_history.pop()
+            answer = self.query_local_llm(final_prompt, search_for=search_text.optimize_search_query(user_input),
+                                          token_callback=token_callback, quiet=quiet)
         return answer
+
+
+def _tool_status(name, arguments):
+    value = str(next(iter(arguments.values()), ""))[:70]
+    return {"web_search": "Searching", "open_page": "Reading", "calculator": "Calculating"}.get(name, "Working") + f": {value}"
 
 
 def _thought_label(seconds):

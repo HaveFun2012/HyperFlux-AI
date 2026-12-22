@@ -1,6 +1,5 @@
-"""The web research pipeline: decide, query, search, read, trim, answer, retry (all offline)."""
+"""The web research pipeline: search, read, trim and tidy (all offline)."""
 
-import json
 import threading
 import unittest
 from unittest.mock import patch
@@ -55,46 +54,10 @@ class DecideTests(unittest.TestCase):
 
 
 class QueryTests(unittest.TestCase):
-    def test_parse_queries(self):
-        self.assertEqual(research.parse_queries("NO"), [])
-        self.assertEqual(research.parse_queries("1. Genshin Impact pity system\n- \"Genshin Capturing Radiance\"\n"),
-                         ["Genshin Impact pity system", "Genshin Capturing Radiance"])
-        self.assertEqual(len(research.parse_queries("a b\nc d\ne f\ng h")), 3)
-        self.assertEqual(research.parse_queries("this line is far too long to be a sensible search engine query at all"), [])
-
     def test_year_only_for_current_topics(self):
         self.assertEqual(research.with_year("latest Minecraft version", 2026), "latest Minecraft version 2026")
         self.assertEqual(research.with_year("Genshin pity system", 2026), "Genshin pity system")
         self.assertEqual(research.with_year("RTX 5090 price 2025", 2026), "RTX 5090 price 2025")
-
-    def test_plan_asks_the_model_only_for_queries_when_a_search_is_sure(self):
-        calls = []
-        def ask(system, user):
-            calls.append((system, user))
-            return "Genshin Impact pity system\nGenshin Capturing Radiance"
-        self.assertEqual(research.plan("hello there friend", ask=ask)["search"], False)
-        # "maybe" (a named thing, nothing current): answered from what the model knows, no model call
-        self.assertEqual(research.plan("Who designed the Eiffel Tower?", ask=ask)["search"], False)
-        self.assertEqual(calls, [])
-        result = research.plan("How does Genshin gacha system works?", ask=ask)
-        self.assertEqual(result["queries"], ["Genshin Impact pity system", "Genshin Capturing Radiance"])
-        self.assertNotIn("write only: NO", calls[-1][0])  # rules said yes: the model may not refuse
-        # a "maybe" about something current still searches
-        self.assertTrue(research.plan("Who is the current CEO of Twitter?", ask=ask)["search"])
-
-    def test_plan_retry_needs_new_queries_and_survives_a_busy_model(self):
-        seen = {}
-        def ask(system, user):
-            seen["user"] = user
-            return "Genshin pity system\nGenshin wish rules official"
-        result = research.plan("genshin pity?", force=True, previous=["Genshin pity system"], ask=ask)
-        self.assertEqual(result["queries"], ["Genshin wish rules official"])  # the failed one is dropped
-        self.assertIn("did not find the answer: Genshin pity system", seen["user"])
-        def broken(system, user):
-            raise requests.ConnectionError("model busy")
-        fallback = research.plan("/search latest minecraft version", ask=broken)
-        self.assertTrue(fallback["search"])
-        self.assertIn("minecraft", fallback["queries"][0].lower())
 
 
 class ReadAndTrimTests(unittest.TestCase):
@@ -200,15 +163,6 @@ class WikiApiTests(unittest.TestCase):
 
 
 class AnswerTests(unittest.TestCase):
-    def test_answer_prompt_and_no_answer_detection(self):
-        prompt = research.build_answer_prompt("/search genshin pity", "[1] Wiki\nhttps://x\n90 wishes")
-        self.assertIn("Cite sources like [1]", prompt)
-        self.assertIn(research.NO_ANSWER_OPENING, prompt)
-        self.assertTrue(prompt.endswith("Question: genshin pity"))
-        self.assertTrue(research.is_no_answer("The sources I found don't say what the pity is."))
-        self.assertTrue(research.is_no_answer("The sources I found do not say."))
-        self.assertFalse(research.is_no_answer("Pity is 90 wishes [1]."))
-
     def test_footer_lists_cited_sources(self):
         sources = [{"n": 1, "title": "Wiki [Genshin]", "url": "https://a"}, {"n": 2, "title": "News", "url": "https://b"}]
         self.assertEqual(research.sources_footer("Pity is 90 [1].", sources), "\n\n**Sources**\n1. [Wiki (Genshin)](https://a)")
@@ -217,24 +171,11 @@ class AnswerTests(unittest.TestCase):
         self.assertIn("1. [Wiki (Genshin)]", both)
         self.assertIn("2. [News]", both)
 
-    def test_answer_prompt_asks_for_explanations_in_natural_style(self):
-        prompt = research.build_answer_prompt("genshin pity", "[1] Wiki")
-        self.assertIn("Explain how each part works, with the key numbers; don't just name features.", prompt)
-        self.assertIn("Cite sources like [1] or [2] once per paragraph, not after every sentence.", prompt)
-        self.assertIn("Write naturally, as you normally would", prompt)
-
     def test_repeated_titles_are_cut_at_the_repeat(self):
         self.assertEqual(research.tidy_title("Wish system explained - Genshin ImpactGenshin Impact Wish system guide"),
                          "Wish system explained - Genshin Impact")
         self.assertEqual(research.tidy_title("The Genshin Impact gacha guide for new playersGenshin Impact gacha"),
                          "The Genshin Impact gacha guide for new players")
-
-    def test_echoed_queries_are_spotted(self):
-        queries = ["Genshin Impact gacha system explained", "Genshin Impact banner mechanics 2026"]
-        self.assertTrue(research.is_echoed_queries(
-            "Genshin Impact gacha system explained\nGenshin Impact banner mechanics", queries))
-        self.assertFalse(research.is_echoed_queries("The gacha system, called Wish, uses Fates [1].", queries))
-        self.assertFalse(research.is_echoed_queries("", queries))
 
     def test_glued_titles_are_tidied(self):
         self.assertEqual(research.tidy_title("Here's How The Gacha System Works In Genshin ImpactWish | Genshin Impact Wiki | Fandom"),
@@ -243,46 +184,6 @@ class AnswerTests(unittest.TestCase):
                          "Banner Schedule (November 2026) | Genshin")
         self.assertEqual(research.tidy_title("How to watch on YouTube Premium for free"), "How to watch on YouTube Premium for free")
         self.assertEqual(research.tidy_title("", "https://www.example.com/a"), "www.example.com")
-
-
-class EngineResearchTests(unittest.TestCase):
-    def test_terminal_retries_once_when_sources_do_not_answer(self):
-        from hyperflux.core.engine import HyperFluxEngine
-        with patch.object(HyperFluxEngine, "_load_model_name"):
-            engine = HyperFluxEngine()
-        plans = iter([{"search": True, "need": "maybe", "queries": ["genshin pity"]},
-                      {"search": True, "need": "yes", "queries": ["genshin wish rules"]}])
-        found = {"sources": [{"n": 1, "title": "Wiki", "url": "https://a"}], "context": "[1] Wiki", "pages_read": 1}
-        answers = iter(["The sources I found don't say.", "Pity is 90 wishes [1]."])
-
-        def fake_llm(prompt, **kwargs):
-            reply = next(answers)
-            engine._remember_exchange(kwargs.get("remember_as") or prompt, reply)
-            return reply
-
-        with patch.object(research, "plan", side_effect=lambda *a, **k: next(plans)) as plan, \
-                patch.object(research, "gather_sources", return_value=found), \
-                patch.object(engine, "query_local_llm", side_effect=fake_llm):
-            reply = engine.process_chat("How does Genshin gacha system works?", quiet=True)
-        self.assertEqual(reply, "Pity is 90 wishes [1].\n\n**Sources**\n1. [Wiki](https://a)")
-        self.assertEqual(plan.call_args_list[1].kwargs["previous"], ["genshin pity"])
-        self.assertEqual(len(engine.chat_history), 1)  # only the final answer is remembered
-        self.assertEqual(engine.chat_history[0]["user"], "How does Genshin gacha system works?")
-
-
-class ResearchPromptThinkingTests(unittest.TestCase):
-    def test_research_prompt_does_not_switch_on_thinking(self):
-        from hyperflux.core.engine import HyperFluxEngine
-        from tests.test_core import FakeStreamResponse
-        with patch.object(HyperFluxEngine, "_load_model_name"):
-            engine = HyperFluxEngine()
-        prompt = research.build_answer_prompt("How does Genshin gacha system works?", "[1] Wiki")
-        self.assertIn("Explain how", prompt)  # would look like a riddle ("explain how") on its own
-        with patch("hyperflux.core.kobold.requests.post", return_value=FakeStreamResponse()) as post:
-            engine.query_local_llm(prompt, quiet=True, remember_as="How does Genshin gacha system works?")
-        sent = post.call_args.kwargs["json"]["prompt"]
-        self.assertNotIn("<|think|>", sent)
-        self.assertNotIn("may be a riddle", sent)
 
 
 class RepeatTests(unittest.TestCase):
@@ -359,41 +260,33 @@ class RepeatTests(unittest.TestCase):
         self.assertEqual(research.dedupe_sentences(text), text)
         self.assertEqual(research.dedupe_sentences("Short one. Another short one."), "Short one. Another short one.")
 
-    def test_answer_prompt_asks_for_each_fact_once(self):
-        prompt = research.build_answer_prompt("genshin pity", "[1] Wiki")
-        self.assertIn("Say each fact once", prompt)
-        self.assertIn("Never restate or summarise", prompt)
-        self.assertNotIn("HyperFlux adds", prompt)  # the app no longer adds a sources list
-
 
 class BridgeResearchTests(unittest.TestCase):
-    def test_bridge_plan_and_sources(self):
+    def test_bridge_runs_a_tool_and_tidies(self):
         from hyperflux.search.bridge import create_search_bridge
         server = create_search_bridge(None, port=0, log_token="tok")
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_address[1]}"
         found = {"sources": [{"n": 1, "title": "Wiki", "url": "https://a"}], "context": "[1] Wiki\n90 wishes", "pages_read": 1}
+
+        def run(**body):
+            return requests.post(base + "/tools/run", json=body, timeout=5)
         try:
-            with patch.object(research, "plan", return_value={"search": True, "need": "maybe", "queries": ["q"]}) as plan:
-                reply = requests.post(base + "/research/plan", json={"question": "genshin pity?"}, timeout=5).json()
-            self.assertEqual(reply["queries"], ["q"])
-            self.assertEqual(plan.call_args.kwargs, {"force": False, "previous": []})
             with patch.object(research, "gather_sources", return_value=found):
-                reply = requests.post(base + "/research/sources", json={"question": "genshin pity?", "queries": ["q"]}, timeout=5).json()
-            self.assertIn("WEB SOURCES\n[1] Wiki", reply["prompt"])
-            with patch.object(research, "gather_sources", return_value={"sources": [], "context": "", "pages_read": 0}):
-                self.assertEqual(requests.post(base + "/research/sources", json={"question": "x y z", "queries": ["q"]},
-                                               timeout=5).status_code, 502)
-            self.assertEqual(requests.post(base + "/research/sources", json={"question": "x", "queries": []},
-                                           timeout=5).status_code, 400)
+                reply = run(name="web_search", arguments={"query": "genshin pity"}, question="genshin pity?", links=[]).json()
+            self.assertTrue(reply["ok"])
+            self.assertIn("90 wishes", reply["text"])
+            self.assertEqual(reply["sources"], found["sources"])
+            reply = run(name="calculator", arguments={"expression": "2*21"}, question="x", links=[]).json()
+            self.assertEqual(reply["text"], "2*21 = 42")
+            self.assertFalse(run(name="calculator", arguments="2*21", question="x").json()["ok"])
+            self.assertEqual(run(name="calculator", arguments={}, question="").status_code, 400)
             # tidying a long finished answer (more than the 8 KB the other routes allow)
             long_answer = ("Primogems turn into Fates at 160 each [1]. " * 2 + "Hard pity is 90 pulls [2]. ") * 40
             reply = requests.post(base + "/research/tidy", json={"answer": long_answer}, timeout=5)
             self.assertEqual(reply.status_code, 200)
             self.assertEqual(reply.json()["answer"], "Primogems turn into Fates at 160 each [1]. Hard pity is 90 pulls [2].")
             self.assertEqual(requests.post(base + "/research/tidy", json={"answer": 5}, timeout=5).status_code, 400)
-            self.assertEqual(requests.post(base + "/research/plan", data=json.dumps({"question": ""}),
-                                           headers={"Content-Type": "application/json"}, timeout=5).status_code, 400)
         finally:
             server.shutdown()
             server.server_close()

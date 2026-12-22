@@ -281,9 +281,9 @@ class PromptTests(unittest.TestCase):
     def test_the_model_is_told_the_format_and_to_say_what_each_change_and_command_is_for(self):
         prompt = build_system_instruction(build_capabilities("test"))
         self.assertIn(EDIT_FORMAT, prompt)
-        self.assertIn("never claim a file was changed", prompt)
-        self.assertIn("say in one sentence what that change is for", prompt)
-        self.assertIn("say in one sentence what it is for and what it changes", prompt)
+        self.assertIn("describe it as proposed, not done", prompt)
+        self.assertIn("one sentence just before each block saying what it is for", prompt)
+        self.assertIn("say just before it what it does", prompt)
 
 
 if __name__ == "__main__":

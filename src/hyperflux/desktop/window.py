@@ -4,7 +4,7 @@ import json
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QTimer, QUrl, Signal
+from PySide6.QtCore import QProcess, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
@@ -25,12 +25,12 @@ from PySide6.QtWidgets import (
 
 from hyperflux.desktop.migration import migration_script as build_migration_script
 from hyperflux.desktop.model_switcher import LocalModels
-from hyperflux.desktop.process_tree import descendant_pids, terminate_pid
+from hyperflux.desktop.process_tree import descendant_pids, terminate_pid, wait_for_exit
 from hyperflux.desktop.runtime_assets import save_config, vision_file_for
 from hyperflux.desktop.update_bar import UpdateBar
 from hyperflux.desktop.files import DesktopFiles
 from hyperflux.desktop.image_helper import ImageHelper
-from hyperflux.desktop.performance import Performance
+from hyperflux.desktop.performance import MemoryRelease, Performance
 from hyperflux.desktop.vision import VisionInstaller
 from hyperflux.search.bridge import load_or_create_token
 from hyperflux.paths import (
@@ -56,8 +56,26 @@ def apply_page_settings(page):
     settings.setAttribute(attributes.JavascriptCanAccessClipboard, True)
 
 
+def open_in_browser(url):
+    """A link from the page, in the user's own browser. Only web and email links: an answer could
+    contain a file: or program link."""
+    if url.scheme().lower() in ("http", "https", "mailto"):
+        QDesktopServices.openUrl(url)
+
+
+class HyperFluxPage(QWebEnginePage):
+    """The HyperFlux page never leaves itself: a link always opens in the normal browser."""
+
+    def acceptNavigationRequest(self, url, navigation_type, is_main_frame):
+        if is_main_frame and url.scheme().lower() not in ("file", "about", "blob", "data"):
+            open_in_browser(url)
+            return False
+        return super().acceptNavigationRequest(url, navigation_type, is_main_frame)
+
+
 class HyperFluxWindow(QMainWindow):
     service_error = Signal(str)
+    run_question = Signal(str, str, str, object)  # command, folder, input, [answer]: asked on the window's thread
     speed_restart_requested = Signal()  # the page changed how the server should start
 
     def __init__(self, runtime_config=None, check_updates=False):
@@ -68,6 +86,7 @@ class HyperFluxWindow(QMainWindow):
         self._search_thread = None
         self._shutting_down = False
         self._restarting_kobold = False
+        self._loading_next = False  # the old server is stopped and the next one hasn't started yet
         self._kobold_alive = False
         self.local_models = None
         self.vision = None
@@ -99,7 +118,8 @@ class HyperFluxWindow(QMainWindow):
         # Qt drops downloads unless someone accepts them (used by "Export chat").
         self.profile.downloadRequested.connect(self._save_download)
 
-        self.page = QWebEnginePage(self.profile, self)
+        self.page = HyperFluxPage(self.profile, self)
+        self.run_question.connect(self._ask_to_run, Qt.ConnectionType.BlockingQueuedConnection)
         apply_page_settings(self.page)
         self.page.newWindowRequested.connect(self._open_external_link)
 
@@ -184,7 +204,32 @@ class HyperFluxWindow(QMainWindow):
         request.accept()
 
     def _open_external_link(self, request):
-        QDesktopServices.openUrl(request.requestedUrl())
+        open_in_browser(request.requestedUrl())
+
+    def confirm_run(self, command, folder, stdin_text):
+        """Ask before code runs. Called from the bridge's thread; waits for the user's answer."""
+        answer = []
+        self.run_question.emit(command, folder, stdin_text, answer)
+        return answer == [True]
+
+    @Slot(str, str, str, object)
+    def _ask_to_run(self, command, folder, stdin_text, answer):
+        if self._shutting_down:
+            return
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Run this code?")
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(f"Run  {command}  on your PC?")
+        box.setInformativeText(
+            f"In: {folder}\n" + (f"Input: {stdin_text[:300]}\n" if stdin_text else "")
+            + "\nIt runs with your permissions and is stopped after 15 seconds. Only run code you have checked.")
+        run = box.addButton("Run", QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton("Don't run", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        box.setEscapeButton(cancel)
+        box.exec()
+        answer.append(box.clickedButton() is run)
 
     def _page_loaded(self, successful):
         if not successful:
@@ -310,37 +355,56 @@ class HyperFluxWindow(QMainWindow):
     def _switch_model(self, model_path):
         """Stop the server and start it again with another model (model picker)."""
         previous = self.runtime_config["model_path"]
-        self._restarting_kobold = True
-        old_process = self._kobold_process
-        try:
-            self._stop_kobold()
-        finally:
-            self._restarting_kobold = False
-        if old_process is not None:
-            old_process.deleteLater()
         self.runtime_config = {**self.runtime_config, "model_path": model_path}
         try:
             save_config(model_path, self.runtime_config["kobold_path"])  # used next launch too
         except OSError as error:
             self.service_error.emit(f"The model was switched, but the choice could not be saved: {error}")
-        self._start_kobold()
-        failed = self._kobold_process.state() == QProcess.ProcessState.NotRunning
-        if failed:
-            self.runtime_config = {**self.runtime_config, "model_path": previous}
-        self.local_models.finished(model_path, failed=failed, previous_path=previous)
 
-    def _restart_kobold(self):
-        """Reload the same model (e.g. so KoboldCpp picks up the new vision file)."""
-        if self._kobold_process is None:
-            return
-        self._restarting_kobold = True
+        def started():
+            failed = self._kobold_process.state() == QProcess.ProcessState.NotRunning
+            if failed:
+                self.runtime_config = {**self.runtime_config, "model_path": previous}
+            self.local_models.finished(model_path, failed=failed, previous_path=previous)
+
+        self._replace_kobold(started)
+
+    def _replace_kobold(self, started=lambda: None):
+        """Close the running server, wait until its graphics memory is free (without freezing the
+        window), then start one with the current settings."""
+        self._loading_next = True
         old_process = self._kobold_process
+        self._restarting_kobold = True
         try:
             self._stop_kobold()
         finally:
             self._restarting_kobold = False
-        old_process.deleteLater()
-        self._start_kobold()
+        self._kobold_alive = False
+        memory = MemoryRelease()
+        checks = 0
+
+        def next_step():
+            nonlocal checks
+            if self._shutting_down:
+                return
+            checks += 1
+            if not memory.done() and checks < 20:  # about 6 s at most
+                QTimer.singleShot(300, next_step)
+                return
+            self._loading_next = False
+            if old_process is not None:
+                old_process.deleteLater()
+            self._start_kobold()
+            started()
+
+        next_step()
+
+    def _restart_kobold(self):
+        """Reload the same model (e.g. so KoboldCpp picks up the new vision file)."""
+        # While another start is waiting, that one will use the new settings.
+        if self._kobold_process is None or self._loading_next:
+            return
+        self._replace_kobold()
 
     def _kobold_error(self, error):
         # Crashes are reported once, by _kobold_finished.
@@ -382,11 +446,13 @@ class HyperFluxWindow(QMainWindow):
             return
         # The real server is a child of the launcher we started. Stop it first so
         # the launcher exits on its own and deletes its unpacked temp folder.
-        for pid in descendant_pids(process.processId()):
+        children = descendant_pids(process.processId())
+        for pid in children:
             terminate_pid(pid)
         if not process.waitForFinished(5000):
             process.kill()
             process.waitForFinished(1000)
+        wait_for_exit(children)
 
     def _run_search_bridge(self):
         try:
@@ -406,7 +472,8 @@ class HyperFluxWindow(QMainWindow):
                 vision_manager=self.vision,
                 image_helper=self.image_helper,
                 performance_manager=self.performance,
-                file_manager=DesktopFiles(),  # HyperFlux Code: named files, changed only on the user's click
+                # HyperFlux Code: named files, changed only on the user's click, run only after a yes.
+                file_manager=DesktopFiles(confirm_run=self.confirm_run),
                 # The page asks about updates (popup, then a sidebar card) through the bridge.
                 update_manager=self.update_bar if self._check_updates else None,
             )

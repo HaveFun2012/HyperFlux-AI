@@ -105,9 +105,9 @@ class TerminalFileTests(unittest.TestCase):
 
     def test_the_model_is_told_it_cannot_run_commands(self):
         prompt = build_system_instruction(build_capabilities("m"), "apex")
-        self.assertIn("You cannot run commands", prompt)
-        self.assertIn("warn clearly before anything that deletes", prompt)
-        self.assertIn("Never claim you ran a command", prompt)
+        self.assertIn("You can't run code or commands yourself", prompt)
+        self.assertIn("Warn clearly before anything that deletes", prompt)
+        self.assertIn("Don't claim you ran something", prompt)
 
     def test_suggested_commands_get_the_never_runs_note(self):
         self.assertTrue(SUGGESTED_COMMAND.search("Run this:\n```powershell\nGet-ChildItem\n```"))

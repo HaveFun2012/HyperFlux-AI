@@ -156,6 +156,11 @@ _TRAILING_END = re.compile(
 )
 
 
+# A tool call (still being written, too) and results are never part of the answer.
+_TOOL_MARKUP = re.compile(r"<\|tool_call>[\s\S]*?(?:<tool_call\|>|$)|<\|tool_response>[\s\S]*?(?:<tool_response\|>|$)|"
+                          r"<tool_call>[\s\S]*?(?:</tool_call>|$)")
+
+
 def split_thinking(text):
     """Split model output into (thinking, answer, thinking_done).
 
@@ -172,6 +177,7 @@ def split_thinking(text):
             if not match.group(2):
                 thinking_done = False
             text = text[:match.start()] + text[match.end():]
+    text = _TOOL_MARKUP.sub("", text)
     answer = _TRAILING_END.sub("", text)
     answer = _trim_partial_marker(_STRAY_MARKERS.sub("", answer).rstrip()).strip()
     return "\n\n".join(t for t in thoughts if t), answer, thinking_done
@@ -179,7 +185,7 @@ def split_thinking(text):
 
 # Mid-stream (or after Ctrl+C) the text can end with half a marker, like "<|chan".
 _STREAM_MARKERS = ("<|channel>", "<channel|>", "<|turn>", "<turn|>", "<think>", "</think>",
-                   "<reasoning>", "</reasoning>")
+                   "<reasoning>", "</reasoning>", "<|tool_call>", "<|tool_response>", "<tool_call>")
 
 
 def _trim_partial_marker(text):

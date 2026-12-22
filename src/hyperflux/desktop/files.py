@@ -3,9 +3,10 @@
 When a Code message names a file ("build a calculator into C:\\Projects\\calc.py"), the page asks
 the bridge to read it, so the answer can use it (or knows it doesn't exist yet). If the answer
 proposes changes, the page asks the bridge to check them (core/edits.py) and shows each one with
-Change / No buttons; only a click on Change writes it. After a change to a .py / .js file the
-page can run it once to test it (the user sees that before clicking, and can turn it off). A new file is created only if it was
-named, didn't exist, and its folder does. The page reaches this through the bridge with the
+Change / No buttons; only a click on Change writes it. Running a .py / .js file (also to test it
+after a change) always asks first in a window of HyperFlux's own, not the page's, so nothing in the
+page can answer for the user. A new file is created only if it was named, didn't exist, and its
+folder does. The page reaches this through the bridge with the
 desktop app's private token, so a website can't.
 """
 
@@ -68,7 +69,9 @@ def find_named_paths(text):
 class DesktopFiles:
     """What HyperFlux Code in the desktop app has read and changed while it runs."""
 
-    def __init__(self):
+    def __init__(self, confirm_run=None):
+        # confirm_run(command, folder, input) -> True only when the user says yes. Without it nothing runs.
+        self._confirm_run = confirm_run or (lambda *_: False)
         self.opened_files = {}  # file_key -> fingerprint, or edits.ABSENT for one to create
         self.edit_history = []
         self._pending = {}  # proposal id -> Proposal, waiting for Change / No
@@ -140,7 +143,7 @@ class DesktopFiles:
         return True, f"Not {verb}: you said no, so {name} is as it was."
 
     def run(self, path, stdin_text, chat_paths):
-        """The user clicked Run: run a .py / .js file from this chat (core/runner.py)."""
+        """Run a .py / .js file from this chat, if the user says yes (core/runner.py)."""
         keys = {edits.file_key(item) for item in chat_paths if isinstance(item, str)}
         if not isinstance(path, str) or edits.file_key(path) not in keys:
             return {"command": "", "folder": "", "output": "", "exit_code": None, "seconds": 0,
@@ -148,7 +151,9 @@ class DesktopFiles:
                     "summary": "Not run: that file isn't part of this chat."}
         with self._lock:
             view = SimpleNamespace(opened_files={edits.file_key(path): self.opened_files.get(edits.file_key(path))})
-        result = runner.run_file(view, path, str(stdin_text or "")[:4000])
+        stdin_text = str(stdin_text or "")[:4000]
+        approval = runner.approve(view, path, stdin_text, self._confirm_run)
+        result = runner.run_file(view, path, stdin_text, approval=approval)
         result["summary"] = runner.summary(result)
         return result
 

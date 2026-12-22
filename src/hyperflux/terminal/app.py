@@ -229,8 +229,8 @@ def _answer_with_mentions(engine, user_input):
 
 
 def offer_changes(engine, answer, ask=ask_yes_no, get_input=ask_program_input):
-    """Show each change the answer proposes and make it only if the user says yes. A changed
-    .py / .js file is then run once to test it, and the real output is shown."""
+    """Show each change the answer proposes and make it only if the user says yes. For a changed
+    .py / .js file it then asks whether to run it once as a test, and shows the real output."""
     for proposal in edits.find_proposals(engine, answer):
         if proposal.problem:
             UI.render_note(f"Not changed: {proposal.path.name}: {proposal.problem}.")
@@ -239,8 +239,7 @@ def offer_changes(engine, answer, ask=ask_yes_no, get_input=ask_program_input):
         creating = proposal.kind == "create"
         testable = proposal.path.suffix.lower() in runner.RUNTIMES
         if testable:
-            UI.render_note(f"After a yes, HyperFlux runs {runner.describe_command(proposal.path)} once to test it "
-                           f"(stopped after {runner.TIME_LIMIT} s).")
+            UI.render_note(f"Afterwards HyperFlux asks whether to test it with {runner.describe_command(proposal.path)}.")
         done = False
         if ask(f"{'Create' if creating else 'Change'} {proposal.path.name}?"):
             done, note = edits.apply(engine, proposal)
@@ -252,17 +251,22 @@ def offer_changes(engine, answer, ask=ask_yes_no, get_input=ask_program_input):
         if engine.chat_history:
             engine.chat_history[-1]["assistant"] += f"\n\n[{note}]"
         if done and testable:
-            _test_after_change(engine, proposal, answer, get_input)
+            _test_after_change(engine, proposal, answer, get_input, ask)
 
 
-def _test_after_change(engine, proposal, answer, get_input):
-    """Run a just-changed file once, with the answer's test input (or what the user types if
+def _test_after_change(engine, proposal, answer, get_input, ask):
+    """If the user says yes, run a just-changed file once, with the answer's test input (or what the user types if
     it waits for input), and show and remember what it really printed."""
+    if runner.check_runnable(engine, proposal.path) or not ask(f"Run {proposal.path.name} once to test it?"):
+        UI.render_note("Not tested.")
+        return
     stdin = edits.test_input(answer)
     if stdin is None and edits.reads_input(proposal.path, proposal.new_bytes.decode("utf-8", "replace")):
         UI.render_note(f"{proposal.path.name} waits for typed input; type what to test it with.")
         stdin = get_input()
-    result = runner.run_file(engine, proposal.path, stdin or "")
+    stdin = stdin or ""
+    approval = runner.approve(engine, proposal.path, stdin, lambda *_: True)  # they just said yes
+    result = runner.run_file(engine, proposal.path, stdin, approval=approval)
     UI.render_run(proposal.path, result, runner.summary(result))
     if engine.chat_history:
         engine.chat_history[-1]["assistant"] += (
@@ -289,7 +293,9 @@ def run_command(engine, argument, ask=ask_yes_no, get_input=ask_program_input):
     if not ask(f"Run {path.name}?"):
         UI.render_note("Not run: you said no.")
         return
-    result = runner.run_file(engine, path, get_input())
+    stdin = get_input()
+    approval = runner.approve(engine, path, stdin, lambda *_: True)  # they just said yes
+    result = runner.run_file(engine, path, stdin, approval=approval)
     UI.render_run(path, result, runner.summary(result))
     engine.chat_history.append({
         "user": f"/run {path}",

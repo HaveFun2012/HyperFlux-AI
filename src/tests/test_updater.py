@@ -40,6 +40,15 @@ def _release(tag="v1.2.0", assets=None, **extra):
             "assets": assets, **extra}
 
 
+class PreviewVersionTests(unittest.TestCase):
+    def test_a_preview_is_offered_its_finished_version_only(self):
+        self.assertTrue(updater.is_newer("v2.1.0", "2.1.0-preview"))
+        self.assertTrue(updater.is_newer("v2.1.1", "2.1.0-preview"))
+        for older in ("v2.0.0", "v2.1.0-preview"):
+            self.assertFalse(updater.is_newer(older, "2.1.0-preview"), older)
+        self.assertFalse(updater.is_newer("v2.1.0-preview", "2.1.0"))
+
+
 class UpdaterTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -79,7 +88,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertTrue(updater.should_prompt("1.2.0"))
         updater.mark_prompted("1.2.0")
         self.assertFalse(updater.should_prompt("1.2.0"))
-        self.assertTrue(updater.should_prompt("2.1.0"))
+        self.assertTrue(updater.should_prompt("2.2.0"))
 
     def test_notes_without_a_whats_new_section_are_used_whole(self):
         self.assertEqual(updater.whats_new("Just a fix."), "Just a fix.")
@@ -163,7 +172,7 @@ class UpdaterTests(unittest.TestCase):
         updater.skip_version("1.2.0")
         self.assertIsNone(self._check(_Response(payload=_release())))
         self.assertIsNotNone(self._check(_Response(payload=_release()), ignore_skipped=True))
-        self.assertIsNotNone(self._check(_Response(payload=_release(tag="v2.1.0"))))
+        self.assertIsNotNone(self._check(_Response(payload=_release(tag="v2.2.0"))))
 
     def test_checks_at_most_once_a_day(self):
         self.assertTrue(updater.check_is_due())

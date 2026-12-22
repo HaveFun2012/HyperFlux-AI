@@ -48,7 +48,7 @@ class ModelTierTests(unittest.TestCase):
         self.assertIn("You are Apex 2", prompt)
         self.assertIn("hear audio recordings", prompt)
         self.assertIn("Without a recording or a video, work exactly like Apex 1", prompt)
-        self.assertIn("Have a view.", prompt)  # Apex 1's own style follows
+        self.assertIn("Let the question set the length", prompt)  # Apex 1's own style follows
         self.assertNotIn("You are Apex 1", prompt)
         self.assertIn("<|think|>", self._payload("apex2", think=True)["prompt"])  # Think button, like Apex 1
         self.assertIn("HyperFlux offers five models", prompt)
@@ -73,7 +73,7 @@ class ModelTierTests(unittest.TestCase):
         prompt = self._payload("cipher", "Write a function that sorts a list.", think=False)["prompt"]
         self.assertIn("You are Cipher 1", prompt)
         self.assertIn("Start with the result in one sentence", prompt)
-        self.assertIn("never say you ran, tested or verified", prompt)
+        self.assertIn("don't say you ran or tested something", prompt)
         self.assertIn("`average.py:5` divides by", prompt)  # its own coding examples
         thinking = self._payload("cipher", "Fix my loop", think=True)["prompt"]
         for note in ("Goal:", "Facts:", "Cause:", "Plan:", "Check:"):

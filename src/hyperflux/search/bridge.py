@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
+from hyperflux.core import tools
 from hyperflux.desktop import ocr, sound, video
 from hyperflux.paths import BRIDGE_TOKEN_PATH, KOBOLD_LOG_PATH
 from hyperflux.search import research
@@ -98,8 +99,11 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass  # the page stopped waiting (Stop was pressed)
 
     def do_OPTIONS(self):
         if not self._host_is_allowed() or not self._origin_is_allowed():
@@ -194,7 +198,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"error": "Host not allowed."})
             return
         route = urlsplit(self.path).path
-        if route not in ("/search", "/research/plan", "/research/sources", "/research/tidy", "/research/check",
+        if route not in ("/search", "/research/tidy", "/research/check", "/tools/run",
                          "/local-models/switch", "/vision/install", "/update/install", "/update/skip",
                          "/update/prompted", "/image-helper/enable", "/image-helper/disable",
                          "/image-helper/wake", "/image-helper/used",
@@ -226,7 +230,7 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
             else:
                 self._send_json(200, {"ok": self.update_manager.mark_prompted()})
             return
-        if route.startswith("/research/"):
+        if route.startswith("/research/") or route == "/tools/run":
             self._research(route)
             return
         if route == "/performance":
@@ -443,15 +447,15 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"text": text})
 
     def _research(self, route):
-        """The web research pipeline, in two calls so the page can show each stage:
-        /research/plan     {question, force?, previous?}  -> {search, need, queries}
-        /research/sources  {question, queries}            -> {sources, context, prompt, pages_read}
+        """/tools/run       {name, arguments, question, links} -> {ok, text, label, sources}: a tool the model chose
+        /research/tidy   {answer}            -> {answer} without repeated sentences
+        /research/check  {question, answer}  -> each fact marked supported, different or unclear
         """
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = -1
-        limit = 65536 if route in ("/research/tidy", "/research/check") else 8192  # a finished answer is longer than a question
+        limit = 65536
         if not 1 <= length <= limit:
             self._discard_body()
             self._send_json(413, {"error": f"Request must be between 1 and {limit} bytes."})
@@ -479,19 +483,11 @@ class _SearchBridgeHandler(BaseHTTPRequestHandler):
                 return
             self._send_json(200, research.double_check(question, answer))
             return
-        if route == "/research/plan":
-            previous = [str(q)[:100] for q in (data.get("previous") or [])][:6]
-            self._send_json(200, research.plan(question, force=bool(data.get("force")), previous=previous))
-            return
-        queries = [str(q).strip()[:100] for q in (data.get("queries") or []) if str(q).strip()][:3]
-        if not queries:
-            self._send_json(400, {"error": "Give 1 to 3 search queries."})
-            return
-        found = research.gather_sources(question, queries)
-        if not found["sources"]:
-            self._send_json(502, {"error": "The web search returned no usable results.", **found})
-            return
-        self._send_json(200, {**found, "prompt": research.build_answer_prompt(question, found["context"])})
+        arguments = data.get("arguments")
+        links = data.get("links")
+        self._send_json(200, tools.run(
+            data.get("name"), arguments if isinstance(arguments, dict) else {}, question,
+            [str(link)[:2000] for link in links[:40]] if isinstance(links, list) else []))
 
     def _files(self, route):
         """HyperFlux Code's files: read the ones a message names, check proposed changes, and make

@@ -44,9 +44,16 @@ def parse_version(text):
     return tuple(int(part or 0) for part in match.groups())
 
 
+def _is_preview(text):
+    return "-" in str(text or "")
+
+
 def is_newer(candidate, current=__version__):
+    """A finished version is newer than its own preview (2.1.0 after 2.1.0-preview)."""
     new, old = parse_version(candidate), parse_version(current)
-    return bool(new and old and new > old)
+    if not new or not old:
+        return False
+    return new > old or (new == old and _is_preview(current) and not _is_preview(candidate))
 
 
 # ---- Throttling and "skip this version" ------------------------------------------

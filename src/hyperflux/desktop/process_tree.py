@@ -9,10 +9,12 @@ launcher exit by itself and clean up.
 
 import ctypes
 import os
+import time
 from ctypes import wintypes
 
 _TH32CS_SNAPPROCESS = 0x00000002
 _PROCESS_TERMINATE = 0x0001
+_SYNCHRONIZE = 0x00100000
 _INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
 
 
@@ -64,6 +66,25 @@ def descendant_pids(pid):
         found.extend(children)
         frontier.extend(children)
     return list(reversed(found))
+
+
+def wait_for_exit(pids, timeout=5.0):
+    """Wait until these processes are really gone (a stopped process gives its memory back only when
+    it has exited). True if they all are."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    deadline = time.monotonic() + timeout
+    gone = True
+    for pid in pids:
+        handle = kernel32.OpenProcess(_SYNCHRONIZE, False, pid)
+        if not handle:
+            continue  # already gone
+        try:
+            left = max(0, int((deadline - time.monotonic()) * 1000))
+            gone = kernel32.WaitForSingleObject(handle, left) == 0 and gone
+        finally:
+            kernel32.CloseHandle(handle)
+    return gone
 
 
 def terminate_pid(pid):
